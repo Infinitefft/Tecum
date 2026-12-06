@@ -1,3 +1,4 @@
+import { Map } from './components/Map/Map';
 import { Card } from './components/Card/Card';
 import { Checkbox } from './components/Checkbox/Checkbox';
 import { Progress } from './components/Progress/Progress';
@@ -35,6 +36,9 @@ export function UINodeRenderer({
 }: UINodeRendererProps) {
   // 组件映射、状态绑定和递归集中在这里，新增类型时增加对应分支。
   switch (node.type) {
+    case 'map':
+      return <Map label={node.label} city={node.city} destination={node.destination} />;
+
     case 'image':
       return <Image url={node.url} label={node.label} alt={node.alt} />;
 

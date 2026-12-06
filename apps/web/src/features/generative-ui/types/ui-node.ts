@@ -1,3 +1,4 @@
+import type { MapNode } from './nodes/map';
 import type { CardNode } from './nodes/card';
 import type { CheckboxNode } from './nodes/checkbox';
 import type { ProgressNode } from './nodes/progress';
@@ -19,7 +20,8 @@ export type UINode =
   | SelectNode
   | ButtonNode
   | ImageNode
-  | ImageGalleryNode;
+  | ImageGalleryNode
+  | MapNode;
 
 export type FlatNode = (
   | Omit<CardNode, "children">

@@ -20,6 +20,7 @@
     "pnpm": ">=10.20.0"
   },
   "dependencies": {
+    "@amap/amap-jsapi-loader": "^1.0.1",
     "@hookform/resolvers": "^5.4.0",
     "@radix-ui/react-dropdown-menu": "^2.1.20",
     "@tanstack/react-query": "^5.101.2",
@@ -46,6 +47,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@amap/amap-jsapi-types": "^0.0.15",
     "@babel/plugin-transform-runtime": "^7.29.7",
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.3.3",
