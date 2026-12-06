@@ -130,6 +130,14 @@ type ImageItem struct {
 func (*ImageGalleryProperties) nodeType() string { return "imageGallery" }
 
 type MapProperties struct {
+	City        string     `json:"city,omitempty"`
+	Destination string     `json:"destination,omitempty"`
+	Bind        string     `json:"bind,omitempty"`
+	Places      []MapPlace `json:"places,omitempty"`
+}
+
+type MapPlace struct {
+	ID          string `json:"id"`
 	City        string `json:"city"`
 	Destination string `json:"destination"`
 }

@@ -46,7 +46,9 @@ export function UINodeRenderer({
   // 组件映射、状态绑定和递归集中在这里，新增类型时增加对应分支。
   switch (node.type) {
     case 'map':
-      return <Map label={node.label} city={node.city} destination={node.destination} />;
+      return <Map node={node}
+        selectedId={node.bind ? state[node.bind] as string : undefined}
+        onSelect={(id) => { if (node.bind) onStateChange(node.bind, id); }} />;
 
     case 'image':
       return <Image url={node.url} label={node.label} alt={node.alt} />;

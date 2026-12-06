@@ -116,11 +116,7 @@ func ValidateNode(node Node, state map[string]any) error {
 		if properties == nil || node.Type != "map" {
 			return mismatch
 		}
-		// 地点是否存在由前端查询高德确认，这里只校验展示所需字段。
-		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
-			return fmt.Errorf("map city and destination are required")
-		}
-		return nil
+		return validateMap(properties, state)
 	case *ImageGalleryProperties:
 		if properties == nil || node.Type != "imageGallery" {
 			return mismatch
@@ -211,6 +207,48 @@ func validateRadioGroups(state map[string]any, nodes map[string]FlatNode) error 
 	for bind, valid := range matched {
 		if !valid {
 			return fmt.Errorf("radio initial value must match an option: %q", bind)
+		}
+	}
+	return nil
+}
+
+// 旧消息保留 city + destination；新消息将完整地点集合声明在 places 中。
+func validateMap(properties *MapProperties, state map[string]any) error {
+	if properties.Places == nil {
+		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
+			return fmt.Errorf("map city and destination are required")
+		}
+		if properties.Bind != "" {
+			return fmt.Errorf("map bind requires places")
+		}
+		return nil
+	}
+	if properties.City != "" || properties.Destination != "" {
+		return fmt.Errorf("map must not mix places with legacy city and destination")
+	}
+	if len(properties.Places) == 0 || len(properties.Places) > 200 {
+		return fmt.Errorf("map must contain 1 to 200 places")
+	}
+	ids := make(map[string]struct{})
+	for _, place := range properties.Places {
+		if strings.TrimSpace(place.ID) == "" || strings.TrimSpace(place.City) == "" ||
+			strings.TrimSpace(place.Destination) == "" {
+			return fmt.Errorf("map place id, city and destination are required")
+		}
+		if _, exists := ids[place.ID]; exists {
+			return fmt.Errorf("duplicate map place id: %q", place.ID)
+		}
+		ids[place.ID] = struct{}{}
+	}
+	if properties.Bind != "" {
+		selected, ok := state[properties.Bind].(string)
+		if !ok {
+			return fmt.Errorf("map must bind to string state: %q", properties.Bind)
+		}
+		if selected != "" {
+			if _, exists := ids[selected]; !exists {
+				return fmt.Errorf("map initial value must match a place id: %q", properties.Bind)
+			}
 		}
 	}
 	return nil
