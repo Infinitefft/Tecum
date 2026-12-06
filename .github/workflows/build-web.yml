@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      full_build:
+        description: 全量构建并发布应用服务（PostgreSQL 仅构建镜像）
+        type: boolean
+        default: true
 
 concurrency:
   group: tecum-production
@@ -12,33 +17,116 @@ concurrency:
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
-  build:
-    name: Build ${{ matrix.service }}
+  changes:
+    name: Detect changes
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+      has_changes: ${{ steps.detect.outputs.has_changes }}
+      deploy_services: ${{ steps.detect.outputs.deploy_services }}
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Select services since the last successful release
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FULL_BUILD: ${{ inputs.full_build }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          import urllib.error
+          import urllib.request
+
+          services = {
+              "web": {"context": ".", "dockerfile": "apps/web/Dockerfile"},
+              "api": {"context": ".", "dockerfile": "services/api/Dockerfile"},
+              "agent": {"context": ".", "dockerfile": "agent/Dockerfile"},
+              "postgres": {"context": "./docker/postgres", "dockerfile": "docker/postgres/Dockerfile"},
+          }
+          selected = set()
+          baseline = None
+          if os.environ.get("FULL_BUILD") == "true":
+              selected.update(services)
+          else:
+              # 从成功运行接续，涵盖上次失败或被跳过发布的提交，而非只比较 HEAD^。
+              url = (f"{os.environ['GITHUB_API_URL']}/repos/{os.environ['GITHUB_REPOSITORY']}"
+                     "/actions/workflows/build-web.yml/runs?branch=main&status=success&per_page=1")
+              request = urllib.request.Request(url, headers={
+                  "Authorization": f"Bearer {os.environ['GH_TOKEN']}",
+                  "Accept": "application/vnd.github+json",
+              })
+              try:
+                  with urllib.request.urlopen(request, timeout=30) as response:
+                      runs = json.load(response)["workflow_runs"]
+                  if runs:
+                      baseline = runs[0]["head_sha"]
+              except (urllib.error.URLError, TimeoutError):
+                  print("Cannot read release history; falling back to a full build.")
+
+              if not baseline or subprocess.run(
+                  ["git", "merge-base", "--is-ancestor", baseline, os.environ["GITHUB_SHA"]],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+              ).returncode != 0:
+                  selected.update(services)
+              else:
+                  # --no-renames 将跨目录移动识别为删除和新增，两个服务都会被选中。
+                  paths = subprocess.check_output([
+                      "git", "diff", "--name-only", "--no-renames", "-z", baseline, os.environ["GITHUB_SHA"],
+                  ]).decode().split("\0")
+                  for path in paths:
+                      if path.endswith(".md") and (
+                          "/docs/" in path or path.rsplit("/", 1)[-1] in {"README.md", "AGENTS.md", "CHANGELOG.md"}
+                      ):
+                          continue
+                      if path in {".dockerignore", "compose.deploy.yaml", "docker/deploy.sh",
+                                  ".github/workflows/build-web.yml"}:
+                          selected.update(services)
+                      elif path.startswith("apps/web/"):
+                          selected.add("web")
+                      elif path.startswith("services/api/"):
+                          selected.add("api")
+                      elif path.startswith("agent/"):
+                          selected.add("agent")
+                      elif path.startswith("docker/postgres/"):
+                          selected.add("postgres")
+
+          matrix = {"include": [{"service": name, **config}
+                                for name, config in services.items() if name in selected]}
+          deploy = " ".join(name for name in services if name in selected and name != "postgres")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"matrix={json.dumps(matrix)}\n")
+              output.write(f"has_changes={str(bool(selected)).lower()}\n")
+              output.write(f"deploy_services={deploy}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"Build: {', '.join(sorted(selected)) or 'none'}\n\n")
+              summary.write(f"Deploy: {deploy or 'none'}\n\n")
+              summary.write("PostgreSQL images are built only; the database container is not replaced.\n")
+          PY
+
+  build:
+    name: Build ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.has_changes == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
 
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - service: web
-            context: .
-            dockerfile: apps/web/Dockerfile
-
-          - service: api
-            context: .
-            dockerfile: services/api/Dockerfile
-
-          - service: agent
-            context: .
-            dockerfile: agent/Dockerfile
-
-          - service: postgres
-            context: ./docker/postgres
-            dockerfile: docker/postgres/Dockerfile
+      matrix: ${{ fromJSON(needs.changes.outputs.matrix) }}
 
     env:
       IMAGE_NAME: ghcr.io/infinitefft/tecum-${{ matrix.service }}
@@ -71,8 +159,12 @@ jobs:
 
   deploy:
     name: Deploy to server
-    needs: build
-    if: github.ref == 'refs/heads/main'
+    needs: [changes, build]
+    # 手动运行允许只同步提示词；没有代码变动时 build 会被跳过。
+    if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      (needs.build.result == 'success' || needs.build.result == 'skipped') &&
+      (needs.changes.outputs.deploy_services != '' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -94,9 +186,46 @@ jobs:
           printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$HOME/.ssh/known_hosts"
           chmod 600 "$HOME/.ssh/tecum_actions" "$HOME/.ssh/known_hosts"
 
-      - name: Deploy and check health
+      - name: Upload private system prompt
+        id: prompt
+        env:
+          AGENT_SYSTEM_PROMPT: ${{ secrets.AGENT_SYSTEM_PROMPT }}
         run: |
           set -euo pipefail
+          if [[ -z "$AGENT_SYSTEM_PROMPT" ]]; then
+            echo 'AGENT_SYSTEM_PROMPT is not configured; keeping the server prompt.'
+            exit 0
+          fi
+          umask 077
+          prompt_file=".env.prompt-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          printf '%s' "$AGENT_SYSTEM_PROMPT" > "$RUNNER_TEMP/system-prompt"
+          trap 'rm -f "$RUNNER_TEMP/system-prompt"' EXIT
+          scp \
+            -i "$HOME/.ssh/tecum_actions" \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=15 \
+            "$RUNNER_TEMP/system-prompt" \
+            "ubuntu@124.156.152.170:/home/ubuntu/tecum/$prompt_file"
+          echo "prompt_file=$prompt_file" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy and check health
+        env:
+          DEPLOY_SERVICES: ${{ needs.changes.outputs.deploy_services }}
+          PROMPT_FILE: ${{ steps.prompt.outputs.prompt_file }}
+        run: |
+          set -euo pipefail
+          deploy_args=("$GITHUB_SHA")
+          if [[ -n "$PROMPT_FILE" ]]; then
+            deploy_args+=(--prompt-file "$PROMPT_FILE")
+          fi
+          if [[ -n "$DEPLOY_SERVICES" ]]; then
+            read -ra services <<< "$DEPLOY_SERVICES"
+            deploy_args+=("${services[@]}")
+          else
+            deploy_args+=(--config-only)
+          fi
           ssh \
             -i "$HOME/.ssh/tecum_actions" \
             -o BatchMode=yes \
@@ -104,5 +233,5 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
             ubuntu@124.156.152.170 \
-            "bash -s -- $GITHUB_SHA" < docker/deploy.sh | tee "$RUNNER_TEMP/tecum-deploy.log"
+            "bash -s -- ${deploy_args[*]}" < docker/deploy.sh | tee "$RUNNER_TEMP/tecum-deploy.log"
           grep -Fxq "Deployed commit: $GITHUB_SHA" "$RUNNER_TEMP/tecum-deploy.log"
