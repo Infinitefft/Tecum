@@ -3,12 +3,14 @@ import styles from './Checkbox.module.css';
 interface CheckboxProps {
   label: string;
   checked: boolean;
+  strikeThrough?: boolean;
   onCheckedChange: (checked: boolean) => void;
 }
 
 export function Checkbox({ 
   label,
   checked,
+  strikeThrough = false,
   onCheckedChange,
 }: CheckboxProps) {
   return (
@@ -24,7 +26,7 @@ export function Checkbox({
           <path d="m5 10 3.25 3.25L15 6.5" />
         </svg>
       </span>
-      <span className={styles.label}>{label}</span>
+      <span className={styles.label} data-strike-through={strikeThrough === true || undefined}>{label}</span>
     </label>
   );
 }

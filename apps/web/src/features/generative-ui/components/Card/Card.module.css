@@ -50,8 +50,8 @@
   padding-top: 0.75rem;
 }
 
-/* Task rows supply their own spacing inside a continuous list. */
-.content > label:has(input[type='checkbox']) + label:has(input[type='checkbox']) {
+/* 选择项自带行间距，连续列表不重复增加容器间距。 */
+.content > label:has(input:is([type='checkbox'], [type='radio'])) + label:has(input:is([type='checkbox'], [type='radio'])) {
   margin-top: -0.625rem;
 }
 
