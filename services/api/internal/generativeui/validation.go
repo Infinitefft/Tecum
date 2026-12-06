@@ -98,6 +98,15 @@ func ValidateNode(node Node, state map[string]any) error {
 			return mismatch
 		}
 		return validateImage(properties, state, node.Label)
+	case *MapProperties:
+		if properties == nil || node.Type != "map" {
+			return mismatch
+		}
+		// 地点是否存在由前端查询高德确认，这里只校验展示所需字段。
+		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
+			return fmt.Errorf("map city and destination are required")
+		}
+		return nil
 	case *ImageGalleryProperties:
 		if properties == nil || node.Type != "imageGallery" {
 			return mismatch

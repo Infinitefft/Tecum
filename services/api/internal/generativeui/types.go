@@ -121,6 +121,13 @@ type ImageItem struct {
 
 func (*ImageGalleryProperties) nodeType() string { return "imageGallery" }
 
+type MapProperties struct {
+	City        string `json:"city"`
+	Destination string `json:"destination"`
+}
+
+func (*MapProperties) nodeType() string { return "map" }
+
 const (
 	PartTypeText = "text"
 	PartTypeUI   = "ui"

@@ -34,6 +34,8 @@ func (node *Node) UnmarshalJSON(data []byte) error {
 		properties = &ButtonProperties{}
 	case "image":
 		properties = &ImageProperties{}
+	case "map":
+		properties = &MapProperties{}
 	case "imageGallery":
 		properties = &ImageGalleryProperties{}
 	default:
