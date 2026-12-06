@@ -126,6 +126,11 @@ func (stream *ContentStream) consume(part ParsedPart) error {
 		if !stream.skipBlock && (stream.block == nil || len(stream.nodes) == 0) {
 			stream.rejectUI(fmt.Errorf("UI block must contain a root node"))
 		}
+		if !stream.skipBlock && stream.block != nil {
+			if err := validateRadioGroups(stream.block.InitialState, stream.nodes); err != nil {
+				stream.rejectUI(err)
+			}
+		}
 		if stream.block != nil {
 			stream.events = append(stream.events, ContentEvent{Type: "ui.end", BlockID: stream.block.ID})
 		}

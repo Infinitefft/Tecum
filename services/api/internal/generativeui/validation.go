@@ -32,7 +32,7 @@ func ValidateBlock(block Block) error {
 		case bool:
 			// 布尔状态供复选框和 countChecked 使用。
 		case string:
-			// Input 和 Select 使用字符串状态。
+			// Input、Select 和 Radio 使用字符串状态。
 			// 空字符串也是合法初始值，代表尚未填写或选择。
 		case float64:
 			// JSON 数字解码到 any 后是 float64。
@@ -63,6 +63,20 @@ func ValidateNode(node Node, state map[string]any) error {
 			return mismatch
 		}
 		return validateCheckbox(properties, state, node.Label)
+	case *RadioProperties:
+		if properties == nil || node.Type != "radio" {
+			return mismatch
+		}
+		if strings.TrimSpace(properties.Bind) == "" {
+			return fmt.Errorf("radio bind is required")
+		}
+		if _, ok := state[properties.Bind].(string); !ok {
+			return fmt.Errorf("radio must bind to string state: %q", properties.Bind)
+		}
+		if strings.TrimSpace(properties.Value) == "" {
+			return fmt.Errorf("radio value must not be empty")
+		}
+		return nil
 	case *ProgressProperties:
 		if properties == nil || node.Type != "progress" {
 			return mismatch
@@ -169,7 +183,37 @@ func ValidateFlatNode(
 
 	// 最后由节点类型检查公共字段和组件属性。
 	// node.Node 取出 FlatNode 中嵌入的 Node。
-	return ValidateNode(node.Node, state)
+	if err := ValidateNode(node.Node, state); err != nil {
+		return err
+	}
+	if radio, ok := node.Properties.(*RadioProperties); ok {
+		for _, existing := range nodes {
+			if other, ok := existing.Properties.(*RadioProperties); ok &&
+				other.Bind == radio.Bind && other.Value == radio.Value {
+				return fmt.Errorf("duplicate radio value %q for state: %q", radio.Value, radio.Bind)
+			}
+		}
+	}
+	return nil
+}
+
+// 同组的后续选项可能匹配默认值，因此只能在整块接收完后检查。
+func validateRadioGroups(state map[string]any, nodes map[string]FlatNode) error {
+	matched := make(map[string]bool)
+	for _, node := range nodes {
+		radio, ok := node.Properties.(*RadioProperties)
+		if !ok {
+			continue
+		}
+		selected := state[radio.Bind].(string)
+		matched[radio.Bind] = matched[radio.Bind] || selected == "" || selected == radio.Value
+	}
+	for bind, valid := range matched {
+		if !valid {
+			return fmt.Errorf("radio initial value must match an option: %q", bind)
+		}
+	}
+	return nil
 }
 
 func validateCheckbox(properties *CheckboxProperties, state map[string]any, label string) error {

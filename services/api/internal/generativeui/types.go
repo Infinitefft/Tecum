@@ -46,10 +46,18 @@ type CardProperties struct {
 func (*CardProperties) nodeType() string { return "card" }
 
 type CheckboxProperties struct {
-	Bind string `json:"bind,omitempty"`
+	Bind          string `json:"bind,omitempty"`
+	StrikeThrough bool   `json:"strikeThrough,omitempty"`
 }
 
 func (*CheckboxProperties) nodeType() string { return "checkbox" }
+
+type RadioProperties struct {
+	Bind  string `json:"bind"`
+	Value string `json:"value"`
+}
+
+func (*RadioProperties) nodeType() string { return "radio" }
 
 type ProgressProperties struct {
 	Max       *float64        `json:"max,omitempty"`
