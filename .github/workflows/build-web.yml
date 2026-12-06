@@ -144,8 +144,21 @@ jobs:
             --password-stdin
 
       - name: Build image
+        env:
+          VITE_AMAP_KEY: ${{ matrix.service == 'web' && secrets.VITE_AMAP_KEY || '' }}
+          VITE_AMAP_SECURITY_JS_CODE: ${{ matrix.service == 'web' && secrets.VITE_AMAP_SECURITY_JS_CODE || '' }}
         run: |
+          build_args=()
+          if [[ "${{ matrix.service }}" == web ]]; then
+            if [[ -z "${VITE_AMAP_KEY//[[:space:]]/}" || -z "${VITE_AMAP_SECURITY_JS_CODE//[[:space:]]/}" ]]; then
+              echo '::error::请配置 Actions Secrets：VITE_AMAP_KEY 和 VITE_AMAP_SECURITY_JS_CODE'
+              exit 1
+            fi
+            # 只传变量名，Docker 从当前环境读取值，避免把 Key 拼进命令参数。
+            build_args+=(--build-arg VITE_AMAP_KEY --build-arg VITE_AMAP_SECURITY_JS_CODE)
+          fi
           docker build \
+            "${build_args[@]}" \
             -f "${{ matrix.dockerfile }}" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             -t "$IMAGE_NAME:latest" \

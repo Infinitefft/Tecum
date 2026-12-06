@@ -12,6 +12,10 @@ COPY apps/web/ ./
 
 ENV VITE_IM_WS_URL=/api/chat/ws
 
+# Vite 在构建时将浏览器端地图配置写入静态资源。
+ARG VITE_AMAP_KEY
+ARG VITE_AMAP_SECURITY_JS_CODE
+
 RUN pnpm build
 
 # 第二阶段：用 Nginx 提供前端静态文件和 API 转发
