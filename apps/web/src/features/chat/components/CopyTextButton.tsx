@@ -1,8 +1,8 @@
 import { Check } from 'lucide-react';
-import { Tooltip } from 'radix-ui';
 import { useEffect, useState } from 'react';
 
 import copyMessageIcon from '@/assets/icons/copy-message.svg';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 
 export function CopyTextButton({ text, label }: { text: string; label: string }) {
   const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -28,21 +28,12 @@ export function CopyTextButton({ text, label }: { text: string; label: string })
     <span className='chat-copy-feedback' role='status'>
       {status === 'failed' ? feedback : ''}
     </span>
-    <Tooltip.Provider delayDuration={350}>
-      <Tooltip.Root>
-        <Tooltip.Trigger asChild>
-          <button className='chat-user-copy' type='button' aria-label={feedback || label} onClick={() => void copy()}>
-            {status === 'copied' ? <Check size={16} aria-hidden='true' /> : (
-              <img src={copyMessageIcon} width={22} height={22} alt='' aria-hidden='true' />
-            )}
-          </button>
-        </Tooltip.Trigger>
-        <Tooltip.Portal>
-          <Tooltip.Content className='workspace-action-tooltip' side='bottom' sideOffset={6} collisionPadding={12}>
-            {feedback || label}
-          </Tooltip.Content>
-        </Tooltip.Portal>
-      </Tooltip.Root>
-    </Tooltip.Provider>
+    <AppTooltip label={feedback || label} side='bottom' sideOffset={6}>
+      <button className='chat-user-copy' type='button' aria-label={feedback || label} onClick={() => void copy()}>
+        {status === 'copied' ? <Check size={16} aria-hidden='true' /> : (
+          <img src={copyMessageIcon} width={22} height={22} alt='' aria-hidden='true' />
+        )}
+      </button>
+    </AppTooltip>
   </>;
 }

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import mapExpandIcon from '@/assets/icons/map-expand.svg';
+import { MapPreview } from '@/components/MapPreview/MapPreview';
 import { loadAMap } from '@/sdk/amap';
 
 import type { MapNode } from '../../types/nodes/map';
@@ -9,6 +11,7 @@ type MapProps = Pick<MapNode, 'label' | 'city' | 'destination'>;
 
 export function Map({ label, city, destination }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ name: string; position: [number, number] } | null>(null);
   const [status, setStatus] = useState('正在加载地图…');
 
   useEffect(() => {
@@ -27,9 +30,13 @@ export function Map({ label, city, destination }: MapProps) {
           // 卸载后仍可能收到查询回调，不能再访问已销毁的地图。
           if (disposed || !map) return;
           if (searchStatus !== 'complete' || typeof result === 'string') {
-            setStatus(searchStatus === 'no_data'
-              ? '未找到目的地，请补充更准确的城市或地点名称'
-              : '目的地查询失败，请检查高德配置或网络连接');
+            if (result === 'CUQPS_HAS_EXCEEDED_THE_LIMIT') {
+              setStatus('查询次数过多，请稍后再试');
+            } else if (searchStatus === 'no_data') {
+              setStatus('未找到目的地，请补充更准确的城市或地点名称');
+            } else {
+              setStatus('目的地查询失败，请检查高德配置或网络连接');
+            }
             return;
           }
 
@@ -41,6 +48,7 @@ export function Map({ label, city, destination }: MapProps) {
 
           map.setCenter(place.location);
           map.add(new amap.Marker({ position: place.location, title: place.name }));
+          setPlace({ name: place.name, position: [place.location.getLng(), place.location.getLat()] });
           setStatus('');
         });
       } catch (error) {
@@ -62,6 +70,13 @@ export function Map({ label, city, destination }: MapProps) {
       <div className={styles.media}>
         <div ref={containerRef} className={styles.canvas} aria-label={`${city} ${destination}地图`} />
         {status && <div className={styles.status} role='status'>{status}</div>}
+        {place && !status && (
+          <MapPreview title={place.name} position={place.position}>
+            <button type='button' className={styles.expand} aria-label='展开地图'>
+              <img src={mapExpandIcon} alt='' aria-hidden='true' />
+            </button>
+          </MapPreview>
+        )}
       </div>
       <figcaption>{label} · {city} · {destination}</figcaption>
     </figure>

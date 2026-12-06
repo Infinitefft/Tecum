@@ -13,7 +13,7 @@ import { useChatSubmission } from '../model/ChatSubmission';
 import { ContextUsageNotice } from './ContextUsageNotice';
 import { usePromptPolish } from '../model/usePromptPolish';
 import { PromptPolishButton } from './PromptPolishButton';
-import { ChatTooltip } from './ChatTooltip';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { selectActiveRunId, selectIsChatBusy } from '../model/chatSelectors';
 import { resizeComposerTextarea, submitComposerOnEnter } from '../utils/composerInput';
 import ModelList from './ModelList/ModelList';
@@ -264,7 +264,7 @@ export function Composer({ threadId }: ComposerProps) {
             />
             <div className='composer-desktop-tools'>
             <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting} onClick={() => { void handlePolish(); }} />
-            <ChatTooltip label='查看上下文余量'>
+            <AppTooltip label='查看上下文余量'>
             <button
               className='chat-detail-tool-button'
               type='button'
@@ -276,8 +276,8 @@ export function Composer({ threadId }: ComposerProps) {
             >
               <Gauge size={20} />
             </button>
-            </ChatTooltip>
-            <ChatTooltip label={isCompacting ? '正在压缩上下文' : '压缩上下文，保留原始聊天记录'}>
+            </AppTooltip>
+            <AppTooltip label={isCompacting ? '正在压缩上下文' : '压缩上下文，保留原始聊天记录'}>
             <button
               className='chat-detail-tool-button'
               type='button'
@@ -287,7 +287,7 @@ export function Composer({ threadId }: ComposerProps) {
             >
               {isCompacting ? <LoaderCircle className='chat-run-spinner' size={20} /> : <Minimize2 size={20} />}
             </button>
-            </ChatTooltip>
+            </AppTooltip>
             </div>
             <ModelList
               value={selectedModelId}

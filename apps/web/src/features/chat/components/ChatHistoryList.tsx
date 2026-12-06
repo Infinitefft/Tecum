@@ -10,7 +10,7 @@ import deleteIconUrl from '@/assets/icons/chat-delete.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
 import type { ThreadId } from '@/service/im/types';
 import { useIMStore } from '@/store/im-store';
-import { ChatTooltip } from './ChatTooltip';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 
 interface ChatHistoryListProps {
   onNavigate: () => void;
@@ -57,9 +57,9 @@ function ThreadLinkLabel({
 }: ThreadLinkLabelProps) {
   return (
     <>
-      <ChatTooltip side='right' label={getThreadLinkTitle({ title, isGenerating, isWaitingForAnswer, hasUnread })}>
+      <AppTooltip side='right' label={getThreadLinkTitle({ title, isGenerating, isWaitingForAnswer, hasUnread })}>
         <span>{title}</span>
-      </ChatTooltip>
+      </AppTooltip>
       {isGenerating ? (
         <span className='conversation-status' role='status' aria-label='正在生成'>
           <i className='conversation-spinner' aria-hidden='true' />
