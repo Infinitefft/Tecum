@@ -1,6 +1,9 @@
+import { useId } from 'react';
+
 import { Map } from './components/Map/Map';
 import { Card } from './components/Card/Card';
 import { Checkbox } from './components/Checkbox/Checkbox';
+import { Radio } from './components/Radio/Radio';
 import { Progress } from './components/Progress/Progress';
 import { Slider } from './components/Slider/Slider';
 import { NumberDisplay } from './components/Number/Number';
@@ -16,6 +19,7 @@ import type { UINode } from './types/ui-node';
 
 interface UINodeRendererProps {
   node: UINode;
+  radioGroupScope?: string;
   // 只记录字段是否已进入错误展示状态，不记录字段是否合法。
   errors: Record<string, string | undefined>;
   touched: Record<string, boolean>;
@@ -33,11 +37,18 @@ export function UINodeRenderer({
   onStateChange,
   isStreaming,
   onSubmit,
+  radioGroupScope,
 }: UINodeRendererProps) {
+  const instanceId = useId();
+  // 同一棵块树共用作用域，防止不同消息里相同 bind 的原生单选框互相影响。
+  const groupScope = radioGroupScope ?? instanceId;
+
   // 组件映射、状态绑定和递归集中在这里，新增类型时增加对应分支。
   switch (node.type) {
     case 'map':
-      return <Map label={node.label} city={node.city} destination={node.destination} />;
+      return <Map node={node}
+        selectedId={node.bind ? state[node.bind] as string : undefined}
+        onSelect={(id) => { if (node.bind) onStateChange(node.bind, id); }} />;
 
     case 'image':
       return <Image url={node.url} label={node.label} alt={node.alt} />;
@@ -52,6 +63,7 @@ export function UINodeRenderer({
             <UINodeRenderer
               key={child.id}
               node={child}
+              radioGroupScope={groupScope}
               state={state}
               isStreaming={isStreaming}
               onSubmit={onSubmit}
@@ -68,7 +80,19 @@ export function UINodeRenderer({
         <Checkbox
           label={node.label}
           checked={state[node.bind] === true}
+          strikeThrough={node.strikeThrough}
           onCheckedChange={(checked) => onStateChange(node.bind, checked)}
+        />
+      );
+
+    case 'radio':
+      return (
+        <Radio
+          label={node.label}
+          name={JSON.stringify([groupScope, node.bind])}
+          value={node.value}
+          checked={state[node.bind] === node.value}
+          onSelect={() => onStateChange(node.bind, node.value)}
         />
       );
 

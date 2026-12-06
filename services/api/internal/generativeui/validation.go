@@ -32,7 +32,7 @@ func ValidateBlock(block Block) error {
 		case bool:
 			// 布尔状态供复选框和 countChecked 使用。
 		case string:
-			// Input 和 Select 使用字符串状态。
+			// Input、Select 和 Radio 使用字符串状态。
 			// 空字符串也是合法初始值，代表尚未填写或选择。
 		case float64:
 			// JSON 数字解码到 any 后是 float64。
@@ -63,6 +63,20 @@ func ValidateNode(node Node, state map[string]any) error {
 			return mismatch
 		}
 		return validateCheckbox(properties, state, node.Label)
+	case *RadioProperties:
+		if properties == nil || node.Type != "radio" {
+			return mismatch
+		}
+		if strings.TrimSpace(properties.Bind) == "" {
+			return fmt.Errorf("radio bind is required")
+		}
+		if _, ok := state[properties.Bind].(string); !ok {
+			return fmt.Errorf("radio must bind to string state: %q", properties.Bind)
+		}
+		if strings.TrimSpace(properties.Value) == "" {
+			return fmt.Errorf("radio value must not be empty")
+		}
+		return nil
 	case *ProgressProperties:
 		if properties == nil || node.Type != "progress" {
 			return mismatch
@@ -102,11 +116,7 @@ func ValidateNode(node Node, state map[string]any) error {
 		if properties == nil || node.Type != "map" {
 			return mismatch
 		}
-		// 地点是否存在由前端查询高德确认，这里只校验展示所需字段。
-		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
-			return fmt.Errorf("map city and destination are required")
-		}
-		return nil
+		return validateMap(properties, state)
 	case *ImageGalleryProperties:
 		if properties == nil || node.Type != "imageGallery" {
 			return mismatch
@@ -169,7 +179,79 @@ func ValidateFlatNode(
 
 	// 最后由节点类型检查公共字段和组件属性。
 	// node.Node 取出 FlatNode 中嵌入的 Node。
-	return ValidateNode(node.Node, state)
+	if err := ValidateNode(node.Node, state); err != nil {
+		return err
+	}
+	if radio, ok := node.Properties.(*RadioProperties); ok {
+		for _, existing := range nodes {
+			if other, ok := existing.Properties.(*RadioProperties); ok &&
+				other.Bind == radio.Bind && other.Value == radio.Value {
+				return fmt.Errorf("duplicate radio value %q for state: %q", radio.Value, radio.Bind)
+			}
+		}
+	}
+	return nil
+}
+
+// 同组的后续选项可能匹配默认值，因此只能在整块接收完后检查。
+func validateRadioGroups(state map[string]any, nodes map[string]FlatNode) error {
+	matched := make(map[string]bool)
+	for _, node := range nodes {
+		radio, ok := node.Properties.(*RadioProperties)
+		if !ok {
+			continue
+		}
+		selected := state[radio.Bind].(string)
+		matched[radio.Bind] = matched[radio.Bind] || selected == "" || selected == radio.Value
+	}
+	for bind, valid := range matched {
+		if !valid {
+			return fmt.Errorf("radio initial value must match an option: %q", bind)
+		}
+	}
+	return nil
+}
+
+// 旧消息保留 city + destination；新消息将完整地点集合声明在 places 中。
+func validateMap(properties *MapProperties, state map[string]any) error {
+	if properties.Places == nil {
+		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
+			return fmt.Errorf("map city and destination are required")
+		}
+		if properties.Bind != "" {
+			return fmt.Errorf("map bind requires places")
+		}
+		return nil
+	}
+	if properties.City != "" || properties.Destination != "" {
+		return fmt.Errorf("map must not mix places with legacy city and destination")
+	}
+	if len(properties.Places) == 0 || len(properties.Places) > 200 {
+		return fmt.Errorf("map must contain 1 to 200 places")
+	}
+	ids := make(map[string]struct{})
+	for _, place := range properties.Places {
+		if strings.TrimSpace(place.ID) == "" || strings.TrimSpace(place.City) == "" ||
+			strings.TrimSpace(place.Destination) == "" {
+			return fmt.Errorf("map place id, city and destination are required")
+		}
+		if _, exists := ids[place.ID]; exists {
+			return fmt.Errorf("duplicate map place id: %q", place.ID)
+		}
+		ids[place.ID] = struct{}{}
+	}
+	if properties.Bind != "" {
+		selected, ok := state[properties.Bind].(string)
+		if !ok {
+			return fmt.Errorf("map must bind to string state: %q", properties.Bind)
+		}
+		if selected != "" {
+			if _, exists := ids[selected]; !exists {
+				return fmt.Errorf("map initial value must match a place id: %q", properties.Bind)
+			}
+		}
+	}
+	return nil
 }
 
 func validateCheckbox(properties *CheckboxProperties, state map[string]any, label string) error {

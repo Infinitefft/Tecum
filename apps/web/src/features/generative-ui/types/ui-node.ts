@@ -1,6 +1,7 @@
 import type { MapNode } from './nodes/map';
 import type { CardNode } from './nodes/card';
 import type { CheckboxNode } from './nodes/checkbox';
+import type { RadioNode } from './nodes/radio';
 import type { ProgressNode } from './nodes/progress';
 import type { NumberNode } from './nodes/number';
 import type { SliderNode } from './nodes/slider';
@@ -13,6 +14,7 @@ import type { ImageGalleryNode } from './nodes/image-gallery';
 export type UINode = 
   | CardNode 
   | CheckboxNode
+  | RadioNode
   | ProgressNode
   | NumberNode
   | SliderNode

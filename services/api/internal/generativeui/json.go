@@ -20,6 +20,8 @@ func (node *Node) UnmarshalJSON(data []byte) error {
 		properties = &CardProperties{}
 	case "checkbox":
 		properties = &CheckboxProperties{}
+	case "radio":
+		properties = &RadioProperties{}
 	case "progress":
 		properties = &ProgressProperties{}
 	case "slider":

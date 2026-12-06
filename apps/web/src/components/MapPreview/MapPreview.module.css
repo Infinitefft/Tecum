@@ -30,6 +30,8 @@
 }
 
 .title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
   font-size: 16px;
   font-weight: 500;
@@ -58,24 +60,77 @@
 }
 
 .viewport {
+  min-width: 0;
   position: relative;
   flex: 1;
   min-height: 0;
 }
 
-.canvas {
-  width: 100%;
-  height: 100%;
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
-.status {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 16px;
+.sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-right: 1px solid #ededed;
+  padding: 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+
+.list {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.place {
+  padding: 0 8px 12px;
+  border-bottom: 1px solid #ededed;
+  border-radius: 8px;
+}
+
+.place[data-selected='true'] {
   background: #f5f5f5;
+}
+
+.detail {
+  margin: 0 0 0 32px;
   color: #737373;
-  font-size: 14px;
-  text-align: center;
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.showAll {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border: 1px solid #dedede;
+  border-radius: 8px;
+  background: #fff;
+  color: #171717;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.showAll:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .body {
+    flex-direction: column-reverse;
+  }
+
+  .sidebar {
+    width: 100%;
+    max-height: 35%;
+    border-right: 0;
+    border-top: 1px solid #ededed;
+  }
 }

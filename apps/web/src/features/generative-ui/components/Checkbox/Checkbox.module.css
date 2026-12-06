@@ -13,7 +13,7 @@
   border-top: 1px solid #f0f0f0;
 }
 
-/* Keep the native checkbox for keyboard and form behavior. */
+/* 保留原生输入的键盘行为，Checkbox 和 Radio 共用选择项外观。 */
 .input {
   position: absolute;
   top: 0.875rem;
@@ -81,7 +81,7 @@
   transition: color 160ms ease;
 }
 
-.input:checked ~ .label {
+.input:checked ~ .label[data-strike-through='true'] {
   color: #949494;
   text-decoration: line-through;
   text-decoration-thickness: 1px;
