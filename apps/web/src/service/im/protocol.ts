@@ -210,9 +210,22 @@ export interface InteractionRespondCommand {
   };
 }
 
+/** 更新一条消息中某个 UIBlock 的单个状态字段。 */
+export interface UIStateUpdateCommand {
+  type: 'ui.state.update';
+  requestId: RequestId;
+  threadId: ThreadId;
+  messageId: MessageId;
+  blockId: string;
+  payload: {
+    key: string;
+    value: string | boolean | number;
+  };
+}
+
 /** 客户端允许发送的全部应用层命令。 */
 export type ClientCommand =
-  ThreadStartCommand | MessageSendCommand | RunCancelCommand | InteractionRespondCommand;
+  ThreadStartCommand | MessageSendCommand | RunCancelCommand | InteractionRespondCommand | UIStateUpdateCommand;
 
 /** 自动从 ClientCommand 联合中提取命令名称，避免重复维护枚举。 */
 export type ClientCommandType = ClientCommand['type'];

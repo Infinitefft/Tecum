@@ -15,6 +15,7 @@ import type {
   ServerThreadEvent,
   ThreadId,
   ThreadStartCommand,
+  UIStateUpdateCommand,
 } from './protocol';
 import type {
   IMConnectionState,
@@ -55,6 +56,15 @@ export interface SendMessageInput {
   modelId?: ModelId;
   /** 重发同一业务消息时可以复用原 MessageId。 */
   messageId?: MessageId;
+}
+
+/** 定位 UIBlock 并提供本次修改的字段，不传整份状态。 */
+export interface UpdateUIStateInput {
+  threadId: ThreadId;
+  messageId: MessageId;
+  blockId: string;
+  key: string;
+  value: string | boolean | number;
 }
 
 /** 取消一次 Agent Run 所需的数据。 */
@@ -435,6 +445,19 @@ export class IMService {
       requestId: createId(),
       threadId: input.threadId,
       runId: input.runId,
+    };
+    return this.dispatchCommand(command);
+  }
+
+  /** 沿用现有 Command/ACK 通道发送 UI 状态更新。 */
+  updateUIState(input: UpdateUIStateInput): IMCommandDispatch<UIStateUpdateCommand> {
+    const command: UIStateUpdateCommand = {
+      type: 'ui.state.update',
+      requestId: createId(),
+      threadId: input.threadId,
+      messageId: input.messageId,
+      blockId: input.blockId,
+      payload: { key: input.key, value: input.value },
     };
     return this.dispatchCommand(command);
   }

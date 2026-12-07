@@ -1,4 +1,5 @@
 import { useChatSubmission } from '@/features/chat/model/ChatSubmission';
+import { getIMService } from '@/service/im';
 import type { MessageId, ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
@@ -17,8 +18,19 @@ export function UIBlockView({ block, threadId, messageId }: {
   const submission = useChatSubmission();
   const errors = interaction && block.tree ? validateFields(block.tree, interaction.values) : {};
 
-  function handleStateChange(key: string, value: UIState[string]) {
+  async function handleStateChange(key: string, value: UIState[string]) {
     useIMStore.getState().updateUIField(threadId, messageId, block.id, key, value);
+    try {
+      const { ack } = getIMService().updateUIState({ threadId, messageId, blockId: block.id, key, value });
+      const result = await ack;
+      if (!result.ok) throw new Error(result.error.message);
+    } catch (error) {
+      // 本地交互不等待服务端；本步只接发送，失败不回滚、不自动重试。
+      console.warn('UI state update failed', {
+        threadId, messageId, blockId: block.id, key,
+        message: error instanceof Error ? error.message : '状态更新发送失败',
+      });
+    }
   }
 
   async function handleSubmit(button: ButtonNode) {
@@ -46,7 +58,7 @@ export function UIBlockView({ block, threadId, messageId }: {
   if (!block.tree || !interaction) return null;
   return <>
     <UINodeRenderer node={block.tree} state={interaction.values} touched={interaction.touched}
-      errors={errors} onStateChange={handleStateChange} isStreaming={!submission.canSend}
+      errors={errors} onStateChange={(key, value) => { void handleStateChange(key, value); }} isStreaming={!submission.canSend}
       onSubmit={(button) => { void handleSubmit(button); }} />
     {interaction.submitError !== null && <p className='chat-message-status is-error' role='alert'>{interaction.submitError}</p>}
   </>;
