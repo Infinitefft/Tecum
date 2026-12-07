@@ -2,100 +2,121 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgb(240 240 240 / 88%);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
+  background: #f5f5f5;
 }
 
 .content {
   position: fixed;
   inset: 0;
   z-index: 1001;
-  display: flex;
-  flex-direction: column;
+  isolation: isolate;
   overflow: hidden;
-
   outline: none;
-  background: #fff;
+  background: #f5f5f5;
   color: #171717;
+}
 
+.viewport {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
 }
 
 .toolbar {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  right: max(24px, env(safe-area-inset-right));
+  z-index: 2;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
+  gap: 10px;
+}
+
+.tool {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgb(0 0 0 / 8%);
+  border-radius: 50%;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 3px 14px rgb(0 0 0 / 12%);
+  cursor: pointer;
+}
+
+.tool:hover {
+  background: #f5f5f5;
+}
+
+.tool:focus-visible {
+  outline: 2px solid #171717;
+  outline-offset: 3px;
+}
+
+.sidebar {
+  position: absolute;
+  top: max(24px, env(safe-area-inset-top));
+  left: max(24px, env(safe-area-inset-left));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  max-height: calc(100% - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
+  overflow: hidden;
+  border: 1px solid rgb(0 0 0 / 7%);
+  border-radius: 18px;
+  background: rgb(255 255 255 / 97%);
+  box-shadow: 0 8px 32px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 4%);
+}
+
+.cardHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid #ededed;
 }
 
 .title {
   flex: 1;
   min-width: 0;
   margin: 0;
-  font-size: 16px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.6;
   overflow-wrap: anywhere;
 }
 
-.close {
-  display: grid;
-  place-items: center;
+.count {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
-  border: 1px solid #dedede;
-  border-radius: 50%;
-  background: #fff;
-  cursor: pointer;
-}
-
-.close:hover {
-  background: #f5f5f5;
-}
-
-.close:focus-visible {
-  outline: 2px solid #171717;
-  outline-offset: 2px;
-}
-
-.viewport {
-  min-width: 0;
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-
-.body {
-  display: flex;
-  flex: 1;
-  min-height: 0;
-}
-
-.sidebar {
-  width: 280px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  border-right: 1px solid #ededed;
-  padding: 12px;
-  padding-bottom: max(12px, env(safe-area-inset-bottom));
+  padding-top: 3px;
+  color: #737373;
+  font-size: 12px;
 }
 
 .list {
   min-width: 0;
+  min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   border: 0;
 }
 
 .place {
-  padding: 0 8px 12px;
-  border-bottom: 1px solid #ededed;
-  border-radius: 8px;
+  padding: 0 10px 12px;
+  border-radius: 10px;
+}
+
+.place + .place {
+  margin-top: 4px;
 }
 
 .place[data-selected='true'] {
-  background: #f5f5f5;
+  background: #f0f1f3;
 }
 
 .detail {
@@ -106,31 +127,23 @@
   overflow-wrap: anywhere;
 }
 
-.showAll {
-  flex-shrink: 0;
-  padding: 8px 12px;
-  border: 1px solid #dedede;
-  border-radius: 8px;
-  background: #fff;
-  color: #171717;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.showAll:focus-visible {
-  outline: 2px solid #171717;
-  outline-offset: 2px;
-}
-
 @media (max-width: 640px) {
-  .body {
-    flex-direction: column-reverse;
+  .toolbar {
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
   }
 
   .sidebar {
-    width: 100%;
-    max-height: 35%;
-    border-right: 0;
-    border-top: 1px solid #ededed;
+    top: auto;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    left: max(16px, env(safe-area-inset-left));
+    right: max(16px, env(safe-area-inset-right));
+    width: auto;
+    max-height: 36%;
+    border-radius: 16px;
+  }
+
+  .cardHeader {
+    padding: 12px 16px;
   }
 }

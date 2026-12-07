@@ -18,10 +18,13 @@ export interface MapCanvasProps {
   selectedId: string;
   onSelect: (id: string) => void;
   fitRequest: number;
+  viewPadding?: [number, number, number, number];
 }
 
+const DEFAULT_VIEW_PADDING: [number, number, number, number] = [48, 48, 48, 48];
+
 // 小地图和全屏地图共用绘制逻辑，仅接收查询结果，不发起地点查询。
-export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest }: MapCanvasProps) {
+export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest, viewPadding = DEFAULT_VIEW_PADDING }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef(onSelect);
   const activeMapRef = useRef<AMap.Map | null>(null);
@@ -89,9 +92,9 @@ export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest }
     if (selected?.position) {
       map.setZoomAndCenter(15, selected.position);
     } else if (markersRef.current.length) {
-      map.setFitView(markersRef.current.map((item) => item.marker), false, [48, 48, 48, 48], 15);
+      map.setFitView(markersRef.current.map((item) => item.marker), false, viewPadding, 15);
     }
-  }, [map, locations, selectedId, fitRequest]);
+  }, [map, locations, selectedId, fitRequest, viewPadding]);
 
   const pending = locations.some((place) => !place.position && !place.error);
   const emptyMessage = !locations.some((place) => place.position)

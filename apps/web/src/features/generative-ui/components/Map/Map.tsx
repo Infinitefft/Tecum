@@ -1,6 +1,8 @@
+import { Scan } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import mapExpandIcon from '@/assets/icons/map-expand.svg';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { MapCanvas } from '@/components/MapCanvas/MapCanvas';
 import type { MapLocation } from '@/components/MapCanvas/MapCanvas';
 import { MapPreview } from '@/components/MapPreview/MapPreview';
@@ -80,16 +82,24 @@ function MapContent({ places, label, selectedId, onSelect }: {
       <div className={styles.media}>
         <MapCanvas title={label} locations={locations} selectedId={selection} onSelect={select} fitRequest={fitRequest} />
         {hasResults && (
-          <MapPreview title={label} locations={locations} selectedId={selection} onSelect={select} onShowAll={showAll} fitRequest={fitRequest}>
-            <button type='button' className={styles.expand} aria-label='展开地图'>
-              <img src={mapExpandIcon} alt='' aria-hidden='true' />
-            </button>
-          </MapPreview>
+          <div className={styles.actions}>
+            {locations.length > 1 && (
+              <AppTooltip label='显示全部目标地点'>
+                <button type='button' className={styles.showAll} onClick={showAll} aria-label='显示全部目标地点'>
+                  <Scan size={20} aria-hidden='true' />
+                </button>
+              </AppTooltip>
+            )}
+            <MapPreview title={label} locations={locations} selectedId={selection} onSelect={select} onShowAll={showAll} fitRequest={fitRequest}>
+              <button type='button' className={styles.expand} aria-label='展开地图'>
+                <img src={mapExpandIcon} alt='' aria-hidden='true' />
+              </button>
+            </MapPreview>
+          </div>
         )}
       </div>
       <figcaption>
         <span>{label}</span>
-        {hasResults && locations.length > 1 && <button type='button' className={styles.showAll} onClick={showAll}>显示全部</button>}
       </figcaption>
       {selected?.position && <p className={styles.detail}>{selected.title}{selected.address && ` · ${selected.address}`}</p>}
       {selection && selected && !selected.position && !selected.error && <p className={styles.detail}>正在查询所选地点…</p>}
