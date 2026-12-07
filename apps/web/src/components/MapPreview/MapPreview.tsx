@@ -12,6 +12,7 @@ import styles from './MapPreview.module.css';
 
 interface MapPreviewProps extends MapCanvasProps {
   onShowAll: () => void;
+  routeDescription?: string;
   children: ReactElement;
 }
 
@@ -42,7 +43,7 @@ export function MapPreview({ children, ...props }: MapPreviewProps) {
   );
 }
 
-function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fitRequest, onCloseAutoFocus }: Omit<MapPreviewProps, 'children'> & { onCloseAutoFocus: () => void }) {
+function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fitRequest, route, routeDescription, onCloseAutoFocus }: Omit<MapPreviewProps, 'children'> & { onCloseAutoFocus: () => void }) {
   const groupName = useId();
   const cardRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -83,7 +84,7 @@ function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fit
     >
       <div className={styles.viewport}>
         <MapCanvas title={title} locations={locations} selectedId={selectedId} onSelect={onSelect}
-          fitRequest={fitRequest} viewPadding={viewPadding} />
+          fitRequest={fitRequest} viewPadding={viewPadding} route={route} />
       </div>
       <div className={styles.toolbar}>
         <AppTooltip label='显示全部目标地点' side='bottom'>
@@ -104,6 +105,7 @@ function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fit
           <Dialog.Title className={styles.title}>{title}</Dialog.Title>
           <span className={styles.count}>{locations.length} 个地点</span>
         </header>
+        {routeDescription && <p className={styles.route} role='status'>{routeDescription}</p>}
         <fieldset className={styles.list}>
           <legend className='sr-only'>选择要查看的地点</legend>
           {locations.map((place, index) => (

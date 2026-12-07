@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { loadAMap } from '@/sdk/amap';
+import type { AMapDrivingResult } from '@/sdk/amap';
 
 import styles from './MapCanvas.module.css';
 
@@ -19,16 +20,18 @@ export interface MapCanvasProps {
   onSelect: (id: string) => void;
   fitRequest: number;
   viewPadding?: [number, number, number, number];
+  route?: AMapDrivingResult;
 }
 
 const DEFAULT_VIEW_PADDING: [number, number, number, number] = [48, 48, 48, 48];
 
 // 小地图和全屏地图共用绘制逻辑，仅接收查询结果，不发起地点查询。
-export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest, viewPadding = DEFAULT_VIEW_PADDING }: MapCanvasProps) {
+export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest, route, viewPadding = DEFAULT_VIEW_PADDING }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const selectRef = useRef(onSelect);
   const activeMapRef = useRef<AMap.Map | null>(null);
   const markersRef = useRef<{ id: string; marker: AMap.Marker; element: HTMLButtonElement }[]>([]);
+  const routeOverlaysRef = useRef<(AMap.Polyline | AMap.Marker)[]>([]);
   const [map, setMap] = useState<AMap.Map | null>(null);
   const [status, setStatus] = useState('正在加载地图…');
 
@@ -82,6 +85,26 @@ export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest, 
   }, [map, locations]);
 
   useEffect(() => {
+    if (!map || activeMapRef.current !== map || !route) return;
+    const line = new window.AMap.Polyline({
+      path: route.path, strokeColor: '#2563eb', strokeWeight: 7, strokeOpacity: 0.9,
+      outlineColor: '#ffffff', isOutline: true, borderWeight: 2, zIndex: 40,
+    });
+    const element = document.createElement('span');
+    element.className = styles.marker;
+    element.textContent = '起';
+    element.title = '出发地';
+    const originMarker = new window.AMap.Marker({ position: route.start, content: element, anchor: 'center' });
+    const overlays = [line, originMarker];
+    map.add(overlays);
+    routeOverlaysRef.current = overlays;
+    return () => {
+      if (activeMapRef.current === map) map.remove(overlays);
+      routeOverlaysRef.current = [];
+    };
+  }, [map, route]);
+
+  useEffect(() => {
     if (!map || activeMapRef.current !== map) return;
     for (const item of markersRef.current) {
       const selected = item.id === selectedId;
@@ -89,12 +112,14 @@ export function MapCanvas({ title, locations, selectedId, onSelect, fitRequest, 
       item.element.setAttribute('aria-pressed', String(selected));
     }
     const selected = locations.find((place) => place.id === selectedId);
-    if (selected?.position) {
+    if (route && routeOverlaysRef.current.length) {
+      map.setFitView(routeOverlaysRef.current, false, viewPadding, 15);
+    } else if (selected?.position) {
       map.setZoomAndCenter(15, selected.position);
     } else if (markersRef.current.length) {
       map.setFitView(markersRef.current.map((item) => item.marker), false, viewPadding, 15);
     }
-  }, [map, locations, selectedId, fitRequest, viewPadding]);
+  }, [map, locations, selectedId, fitRequest, viewPadding, route]);
 
   const pending = locations.some((place) => !place.position && !place.error);
   const emptyMessage = !locations.some((place) => place.position)

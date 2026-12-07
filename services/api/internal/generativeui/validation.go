@@ -218,6 +218,9 @@ func validateMap(properties *MapProperties, state map[string]any) error {
 		if strings.TrimSpace(properties.City) == "" || strings.TrimSpace(properties.Destination) == "" {
 			return fmt.Errorf("map city and destination are required")
 		}
+		if properties.Route != nil {
+			return fmt.Errorf("map route requires places")
+		}
 		if properties.Bind != "" {
 			return fmt.Errorf("map bind requires places")
 		}
@@ -239,6 +242,18 @@ func validateMap(properties *MapProperties, state map[string]any) error {
 			return fmt.Errorf("duplicate map place id: %q", place.ID)
 		}
 		ids[place.ID] = struct{}{}
+	}
+	if route := properties.Route; route != nil {
+		if route.Mode != "driving" {
+			return fmt.Errorf("map route mode must be driving")
+		}
+		if strings.TrimSpace(route.Start.City) == "" || strings.TrimSpace(route.Start.Destination) == "" {
+			return fmt.Errorf("map route start city and destination are required")
+		}
+		selected, ok := state[properties.Bind].(string)
+		if properties.Bind == "" || !ok || selected == "" {
+			return fmt.Errorf("map route requires a bound initial destination")
+		}
 	}
 	if properties.Bind != "" {
 		selected, ok := state[properties.Bind].(string)

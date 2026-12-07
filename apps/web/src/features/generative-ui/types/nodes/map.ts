@@ -4,6 +4,11 @@ export interface MapPlace {
   destination: string;
 }
 
+export interface MapRoute {
+  start: { city: string; destination: string };
+  mode: 'driving';
+}
+
 interface MapNodeBase {
   id: string;
   type: 'map';
@@ -11,6 +16,6 @@ interface MapNodeBase {
 }
 
 export type MapNode = MapNodeBase & (
-  | { places: MapPlace[]; bind?: string; city?: never; destination?: never }
-  | { city: string; destination: string; places?: never; bind?: never }
+  | { places: MapPlace[]; bind?: string; route?: MapRoute; city?: never; destination?: never }
+  | { city: string; destination: string; places?: never; bind?: never; route?: never }
 );

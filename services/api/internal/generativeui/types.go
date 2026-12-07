@@ -134,6 +134,17 @@ type MapProperties struct {
 	Destination string     `json:"destination,omitempty"`
 	Bind        string     `json:"bind,omitempty"`
 	Places      []MapPlace `json:"places,omitempty"`
+	Route       *MapRoute  `json:"route,omitempty"`
+}
+
+type MapRoute struct {
+	Start MapRouteStart `json:"start"`
+	Mode  string        `json:"mode"`
+}
+
+type MapRouteStart struct {
+	City        string `json:"city"`
+	Destination string `json:"destination"`
 }
 
 type MapPlace struct {
