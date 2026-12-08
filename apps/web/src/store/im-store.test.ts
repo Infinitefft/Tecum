@@ -149,6 +149,39 @@ describe('UI interaction state', () => {
     expect(message().parts?.[0]).toMatchObject({ block: { initialState } });
   });
 
+  it('restores saved block values on first snapshot without changing initialState', () => {
+    const initialState = { name: '', done: false, amount: 1 };
+    const parts: ContentPart[] = [{ type: 'ui', id: 'form', block: { id: 'form', initialState, tree: null } }];
+    const saved = snapshot(parts);
+    saved.messages[0].uiStates = { form: { name: 'Saved', done: true, amount: 0 } };
+    useIMStore.getState().applySnapshot(saved);
+    expect(interaction()).toEqual({ values: { name: 'Saved', done: true, amount: 0 }, touched: {}, submitError: null });
+    expect(initialState).toEqual({ name: '', done: false, amount: 1 });
+
+    useIMStore.getState().updateUIField('thread', 'answer', 'form', 'name', 'Local edit');
+    const edited = interaction();
+    useIMStore.getState().applySnapshot(saved);
+    expect(interaction()).toBe(edited);
+    expect(interaction().values.name).toBe('Local edit');
+  });
+
+  it('falls back to initial values for absent or incompatible saved fields and ignores unknown keys', () => {
+    const initialState = { name: '', done: false, amount: 1 };
+    const parts: ContentPart[] = [
+      { type: 'ui', id: 'form', block: { id: 'form', initialState, tree: null } },
+      { type: 'ui', id: 'new', block: { id: 'new', initialState: { name: 'Default' }, tree: null } },
+    ];
+    const saved = snapshot(parts);
+    saved.messages[0].uiStates = { form: { name: 42, done: 'true', amount: Infinity, unknown: 'ignored' } };
+    useIMStore.getState().applySnapshot(saved);
+    expect(interaction().values).toEqual(initialState);
+    expect(useIMStore.getState().detailsByThread.thread?.uiInteractions?.answer.new.values).toEqual({ name: 'Default' });
+    useIMStore.getState().reset();
+    saved.messages[0].uiStates = { form: { name: 'Partial', done: false } };
+    useIMStore.getState().applySnapshot(saved);
+    expect(interaction().values).toEqual({ name: 'Partial', done: false, amount: 1 });
+  });
+
   it('isolates the same block ID across messages and threads', () => {
     for (const [messageId, threadId] of [['answer', 'thread'], ['other', 'thread'], ['answer', 'elsewhere']]) {
       start(messageId, threadId);

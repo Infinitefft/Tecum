@@ -33,6 +33,15 @@ func (p *Publisher) AcceptedRun(connection *Connection, command ClientCommand, r
 	})
 }
 
+// 状态保存不启动 Agent Run，ACK 只关联命令与目标卡片。
+func (p *Publisher) AcceptedUIState(connection *Connection, command ClientCommand) error {
+	return connection.Send(AckFrame{
+		Type: "ack", OK: true, RequestID: command.RequestID, Timestamp: p.now().UnixMilli(),
+		CommandType: command.Type, ThreadID: command.ThreadID,
+		MessageID: command.MessageID, BlockID: command.BlockID,
+	})
+}
+
 func (p *Publisher) InteractionRequested(run Run, id string, seq int64, questions []HITLQuestion, contentOffset *int) {
 	p.publish(run.UserID.String(), ThreadEvent{Type: EventInteractionRequested,
 		ThreadID: run.ChatID.String(), RunID: run.ID.String(), InteractionID: id,

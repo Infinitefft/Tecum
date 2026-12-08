@@ -11,6 +11,7 @@ const (
 	CommandMessageSend        CommandType = "message.send"
 	CommandRunCancel          CommandType = "run.cancel"
 	CommandInteractionRespond CommandType = "interaction.respond"
+	CommandUIStateUpdate      CommandType = "ui.state.update"
 )
 
 type EventType string
@@ -35,6 +36,7 @@ type ClientCommand struct {
 	RequestID     string          `json:"requestId"`
 	ThreadID      string          `json:"threadId"`
 	MessageID     string          `json:"messageId,omitempty"`
+	BlockID       string          `json:"blockId,omitempty"`
 	RunID         string          `json:"runId,omitempty"`
 	InteractionID string          `json:"interactionId,omitempty"`
 	Payload       json.RawMessage `json:"payload,omitempty"`
@@ -43,6 +45,11 @@ type ClientCommand struct {
 type MessageCommandPayload struct {
 	Content string  `json:"content"`
 	ModelID *string `json:"modelId,omitempty"`
+}
+
+type UIStateUpdatePayload struct {
+	Key   string `json:"key"`
+	Value any    `json:"value"`
 }
 
 type HITLAnswer struct {
@@ -66,6 +73,8 @@ type AckFrame struct {
 	Timestamp       int64          `json:"timestamp"`
 	CommandType     CommandType    `json:"commandType"`
 	ThreadID        string         `json:"threadId,omitempty"`
+	MessageID       string         `json:"messageId,omitempty"`
+	BlockID         string         `json:"blockId,omitempty"`
 	InputMessageID  string         `json:"inputMessageId,omitempty"`
 	OutputMessageID string         `json:"outputMessageId,omitempty"`
 	RunID           string         `json:"runId,omitempty"`

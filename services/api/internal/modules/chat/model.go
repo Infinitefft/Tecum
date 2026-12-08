@@ -81,7 +81,8 @@ type Message struct {
 	Status  MessageStatus
 	Content string
 	// nil 对应 SQL NULL，表示尚未采用结构化内容；[] 表示已有结构但暂无片段。
-	Parts json.RawMessage `gorm:"type:jsonb" json:"-"`
+	Parts    json.RawMessage            `gorm:"type:jsonb" json:"-"`
+	UIStates map[string]json.RawMessage `gorm:"-" json:"-"`
 	// 仅供 Agent 恢复上下文，不包含在前端聊天消息 JSON 中。
 	AgentContext     json.RawMessage `gorm:"type:jsonb" json:"-"`
 	ContextTruncated bool            `gorm:"-" json:"-"`
@@ -93,6 +94,15 @@ type Message struct {
 
 func (Message) TableName() string {
 	return "messages"
+}
+
+// UIBlockState 独立保存用户当前交互值，不修改消息中的 initialState。
+type UIBlockState struct {
+	MessageID   uuid.UUID       `gorm:"type:uuid;primaryKey"`
+	BlockID     string          `gorm:"primaryKey"`
+	StateValues json.RawMessage `gorm:"type:jsonb"`
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // Run 描述一次从用户消息到 assistant 消息的完整 Agent 执行。

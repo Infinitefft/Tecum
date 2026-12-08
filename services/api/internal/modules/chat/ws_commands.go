@@ -70,9 +70,55 @@ func (r *CommandRouter) HandleFrame(ctx context.Context, connection *Connection,
 		r.handleCancel(ctx, connection, command)
 	case CommandInteractionRespond:
 		r.handleInteractionRespond(ctx, connection, command)
+	case CommandUIStateUpdate:
+		r.handleUIStateUpdate(ctx, connection, command)
 	default:
 		r.reject(connection, command, invalidEnvelope("不支持的指令类型"))
 	}
+}
+
+// 检查命令格式，交给业务层校验并保存；仅在持久化成功后确认。
+func (r *CommandRouter) handleUIStateUpdate(ctx context.Context, connection *Connection, command ClientCommand) {
+	if command.RunID != "" || command.InteractionID != "" {
+		r.reject(connection, command, invalidEnvelope("ui.state.update 不能携带 runId 或 interactionId"))
+		return
+	}
+	messageID, err := uuid.Parse(command.MessageID)
+	if err != nil {
+		r.reject(connection, command, invalidEnvelope("messageId 格式不合法"))
+		return
+	}
+	if strings.TrimSpace(command.BlockID) == "" {
+		r.reject(connection, command, invalidEnvelope("blockId 不能为空"))
+		return
+	}
+	var payload UIStateUpdatePayload
+	if err := decodeStrictJSON(command.Payload, &payload); err != nil || strings.TrimSpace(payload.Key) == "" {
+		r.reject(connection, command, invalidEnvelope("状态更新 payload 不合法，key 不能为空"))
+		return
+	}
+	switch payload.Value.(type) {
+	case string, bool, float64:
+		// JSON 数字解码到 any 时使用 float64，与 UIBlock 的状态类型一致。
+	default:
+		r.reject(connection, command, invalidEnvelope("状态 value 必须是字符串、布尔值或数字"))
+		return
+	}
+
+	// 身份取自已鉴权的连接，不接受客户端指定用户。
+	userID, err := uuid.Parse(connection.UserID())
+	if err != nil {
+		r.rejectInternal(connection, command, err)
+		return
+	}
+	// HandleFrame 已检查 threadId 格式；业务层继续检查会话、消息和卡片归属。
+	threadID, _ := uuid.Parse(command.ThreadID)
+	if err := r.service.UpdateUIState(ctx, userID, threadID, messageID, command.BlockID, payload.Key, payload.Value); err != nil {
+		r.rejectError(connection, command, err)
+		return
+	}
+
+	_ = r.publisher.AcceptedUIState(connection, command)
 }
 
 func (r *CommandRouter) handleStart(ctx context.Context, connection *Connection, command ClientCommand) {

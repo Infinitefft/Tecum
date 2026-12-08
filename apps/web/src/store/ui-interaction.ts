@@ -21,9 +21,20 @@ export function reconcileUIInteractions(
         return [];
       }
       const existing = Object.hasOwn(previousBlocks, part.id) ? previousBlocks[part.id] : undefined;
-      return [[part.id, existing ?? {
-        values: { ...part.block.initialState }, touched: {}, submitError: null,
-      }]];
+      // 页面已有交互时保留原对象，避免迟到的快照覆盖用户刚做的修改。
+      if (existing) return [[part.id, existing]];
+      const values = { ...part.block.initialState };
+      const saved = message.uiStates?.[part.id];
+      if (saved) {
+        for (const [key, initial] of Object.entries(part.block.initialState)) {
+          if (!Object.hasOwn(saved, key)) continue;
+          const value = saved[key];
+          if (typeof value === typeof initial && (typeof value !== 'number' || Number.isFinite(value))) {
+            values[key] = value;
+          }
+        }
+      }
+      return [[part.id, { values, touched: {}, submitError: null }]];
     });
     return blocks.length ? [[message.id, Object.fromEntries(blocks)]] : [];
   }));

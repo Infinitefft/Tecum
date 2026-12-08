@@ -545,3 +545,79 @@ func validateMathExpression(
 
 	return nil
 }
+
+// 当前值独立于 initialState 校验；必填、文本长度等提交规则不阻止用户保存编辑中的值。
+func ValidateStateUpdate(block *UIBlock, key string, value any) error {
+	initial, exists := block.InitialState[key]
+	if !exists {
+		return fmt.Errorf("状态键不存在: %q", key)
+	}
+	validType := false
+	switch initial.(type) {
+	case string:
+		_, validType = value.(string)
+	case bool:
+		_, validType = value.(bool)
+	case float64:
+		number, ok := value.(float64)
+		validType = ok && !math.IsNaN(number) && !math.IsInf(number, 0)
+	}
+	if !validType {
+		return fmt.Errorf("状态值类型与声明不匹配: %q", key)
+	}
+
+	hasRadio, matchesRadio := false, false
+	var visit func(*UINode) error
+	visit = func(node *UINode) error {
+		if node == nil {
+			return nil
+		}
+		switch properties := node.Properties.(type) {
+		case *RadioProperties:
+			if properties.Bind == key {
+				hasRadio = true
+				matchesRadio = matchesRadio || value == "" || value == properties.Value
+			}
+		case *SelectProperties:
+			if properties.Bind == key && value != "" {
+				matched := false
+				for _, option := range properties.Options {
+					matched = matched || value == option.Value
+				}
+				if !matched {
+					return fmt.Errorf("所选值不在选项中: %q", key)
+				}
+			}
+		case *MapProperties:
+			if properties.Bind == key && value != "" {
+				matched := false
+				for _, place := range properties.Places {
+					matched = matched || value == place.ID
+				}
+				if !matched {
+					return fmt.Errorf("所选值不在地图地点中: %q", key)
+				}
+			}
+		case *SliderProperties:
+			if properties.Bind == key {
+				number := value.(float64)
+				if (properties.Min != nil && number < *properties.Min) || (properties.Max != nil && number > *properties.Max) {
+					return fmt.Errorf("滑块值超出范围: %q", key)
+				}
+			}
+		}
+		for i := range node.Children {
+			if err := visit(&node.Children[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	if err := visit(block.Tree); err != nil {
+		return err
+	}
+	if hasRadio && !matchesRadio {
+		return fmt.Errorf("所选值不在单选选项中: %q", key)
+	}
+	return nil
+}

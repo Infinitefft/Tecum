@@ -86,3 +86,30 @@ func TestNodeJSONRejectsInvalidTypes(t *testing.T) {
 		}
 	}
 }
+
+func TestStateUpdateValidatesComponentValues(t *testing.T) {
+	var block generativeui.UIBlock
+	if err := json.Unmarshal([]byte(`{"id":"trip","initialState":{"place":"a","mode":"","budget":100,"done":false,"text":""},"tree":{"id":"root","type":"card","label":"Trip","children":[{"id":"a","type":"radio","label":"A","bind":"place","value":"a"},{"id":"b","type":"radio","label":"B","bind":"place","value":"b"},{"id":"map","type":"map","label":"Map","bind":"place","places":[{"id":"a","city":"北京","destination":"故宫"},{"id":"b","city":"北京","destination":"天坛"}]},{"id":"mode","type":"select","label":"Mode","bind":"mode","options":[{"label":"One","value":"one"}]},{"id":"budget","type":"slider","label":"Budget","bind":"budget","min":0,"max":200,"step":1},{"id":"text","type":"input","label":"Text","bind":"text","required":true}]}}`), &block); err != nil {
+		t.Fatal(err)
+	}
+	for _, sample := range []struct {
+		key   string
+		value any
+		valid bool
+	}{
+		{"place", "b", true}, {"place", "", true}, {"place", "missing", false},
+		{"mode", "one", true}, {"mode", "", true}, {"mode", "missing", false},
+		{"budget", float64(200), true}, {"budget", float64(-1), false}, {"budget", float64(201), false},
+		{"budget", "100", false}, {"done", true, true}, {"done", "true", false},
+		{"text", "", true}, {"missing", true, false}, {"text", nil, false},
+		{"text", []string{"x"}, false}, {"text", map[string]any{}, false},
+	} {
+		err := generativeui.ValidateStateUpdate(&block, sample.key, sample.value)
+		if (err == nil) != sample.valid {
+			t.Errorf("key=%s value=%v valid=%v err=%v", sample.key, sample.value, sample.valid, err)
+		}
+	}
+	if block.InitialState["place"] != "a" || block.InitialState["budget"] != float64(100) {
+		t.Fatal("validation mutated initialState")
+	}
+}

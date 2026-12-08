@@ -40,7 +40,7 @@ func snapshotMessage(message Message, messageError *ProtocolError) SnapshotMessa
 		ID: message.ID.String(), ThreadID: message.ChatID.String(), RunID: runID,
 		Role: message.Role, Format: format, Content: message.Content, Parts: message.Parts, Status: message.Status,
 		CreatedAt: message.CreatedAt.UnixMilli(), CompletedAt: timeMillisPointer(message.CompletedAt),
-		Error: messageError,
+		Error: messageError, UIStates: message.UIStates,
 	}
 }
 

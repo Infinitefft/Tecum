@@ -1,4 +1,5 @@
 import type { ContentPart, UIWarning } from '@/features/generative-ui/types/content';
+import type { UIState } from '@/features/generative-ui/types/ui-block';
 
 import type {
   HITLAnswer,
@@ -81,6 +82,8 @@ export type MessageStateStatus = 'sending' | 'streaming' | MessageCompletionStat
 
 /** 用户消息或 Assistant 正式回复在前端组装后的完整状态。 */
 export interface MessageState {
+  /** 历史快照返回的各 UIBlock 当前状态，独立于 parts 中的 initialState。 */
+  uiStates?: Record<string, UIState>;
   parts: ContentPart[] | null;
   contentWarnings?: UIWarning[];
   contextTruncated?: boolean;

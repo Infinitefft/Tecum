@@ -3,12 +3,15 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/Infinitefft/Eterion/services/api/internal/generativeui"
 	"github.com/google/uuid"
 )
 
@@ -213,6 +216,48 @@ func (s *Service) RequireChat(
 		)
 	}
 	return chat, err
+}
+
+// 先检查会话归属，再读取消息中服务端保存的卡片，不采信客户端提供的卡片结构。
+func (s *Service) RequireUIBlock(ctx context.Context, userID, chatID, messageID uuid.UUID, blockID string) (*generativeui.UIBlock, error) {
+	if _, err := s.RequireChat(ctx, userID, chatID); err != nil {
+		return nil, err
+	}
+	message, err := s.repository.FindMessageInChat(ctx, chatID, messageID)
+	if errors.Is(err, ErrRepositoryMessageNotFound) {
+		return nil, invalidEnvelope("消息不存在或不属于当前会话")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if message.Role != MessageRoleAssistant {
+		return nil, invalidEnvelope("只能更新 Assistant 消息中的 UI 状态")
+	}
+	if len(message.Parts) == 0 {
+		return nil, invalidEnvelope("消息中不存在对应的 UIBlock")
+	}
+	var parts []generativeui.Part
+	if err := json.Unmarshal(message.Parts, &parts); err != nil {
+		return nil, fmt.Errorf("decode message UI parts: %w", err)
+	}
+	for _, part := range parts {
+		if part.Type == generativeui.PartTypeUI && part.Block != nil && part.ID == blockID {
+			return part.Block, nil
+		}
+	}
+	return nil, invalidEnvelope("消息中不存在对应的 UIBlock")
+}
+
+// 归属检查和状态合法性确认后，再调用数据库层原子保存。
+func (s *Service) UpdateUIState(ctx context.Context, userID, chatID, messageID uuid.UUID, blockID, key string, value any) error {
+	block, err := s.RequireUIBlock(ctx, userID, chatID, messageID, blockID)
+	if err != nil {
+		return err
+	}
+	if err := generativeui.ValidateStateUpdate(block, key, value); err != nil {
+		return invalidEnvelope(err.Error())
+	}
+	return s.repository.SaveUIBlockState(ctx, messageID, blockID, block.InitialState, key, value, s.now())
 }
 
 func (s *Service) Snapshot(

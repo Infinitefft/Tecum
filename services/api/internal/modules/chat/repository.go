@@ -17,6 +17,7 @@ import (
 
 var (
 	ErrRepositoryChatNotFound        = errors.New("chat not found")
+	ErrRepositoryMessageNotFound     = errors.New("message not found")
 	ErrRepositoryRunNotFound         = errors.New("run not found")
 	ErrRepositoryRunActive           = errors.New("chat already has an active run")
 	ErrRepositoryInvalidRunState     = errors.New("invalid run state")
@@ -64,6 +65,8 @@ type Repository interface {
 	CreateChat(ctx context.Context, chat *Chat) error
 	ListChats(ctx context.Context, userID uuid.UUID) ([]Chat, error)
 	FindChatOwned(ctx context.Context, userID, chatID uuid.UUID) (*Chat, error)
+	FindMessageInChat(ctx context.Context, chatID, messageID uuid.UUID) (*Message, error)
+	SaveUIBlockState(ctx context.Context, messageID uuid.UUID, blockID string, initialState map[string]any, key string, value any, now time.Time) error
 	UpdateChatTitle(
 		ctx context.Context,
 		userID uuid.UUID,
@@ -333,6 +336,23 @@ func (r *GormRepository) Snapshot(
 		if err := tx.Omit("AgentContext").Where("chat_id = ?", chatID).
 			Order("created_at ASC, id ASC").Find(&messages).Error; err != nil {
 			return fmt.Errorf("load chat messages: %w", err)
+		}
+		// 当前状态与消息结构在同一快照中读取，不替换 parts 中的初始状态。
+		var states []UIBlockState
+		if err := tx.Table("ui_block_states AS states").Select("states.*").
+			Joins("JOIN messages ON messages.id = states.message_id").
+			Where("messages.chat_id = ?", chatID).Find(&states).Error; err != nil {
+			return fmt.Errorf("load UI block states: %w", err)
+		}
+		statesByMessage := make(map[uuid.UUID]map[string]json.RawMessage)
+		for _, state := range states {
+			if statesByMessage[state.MessageID] == nil {
+				statesByMessage[state.MessageID] = make(map[string]json.RawMessage)
+			}
+			statesByMessage[state.MessageID][state.BlockID] = state.StateValues
+		}
+		for i := range messages {
+			messages[i].UIStates = statesByMessage[messages[i].ID]
 		}
 		if err := tx.Where("chat_id = ? AND user_id = ?", chatID, userID).
 			Order("created_at ASC, id ASC").Find(&runs).Error; err != nil {

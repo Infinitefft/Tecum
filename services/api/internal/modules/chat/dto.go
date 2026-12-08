@@ -31,17 +31,18 @@ type SnapshotThread struct {
 }
 
 type SnapshotMessage struct {
-	Parts       json.RawMessage `json:"parts"`
-	ID          string          `json:"id"`
-	ThreadID    string          `json:"threadId"`
-	RunID       *string         `json:"runId"`
-	Role        MessageRole     `json:"role"`
-	Format      TextFormat      `json:"format"`
-	Content     string          `json:"content"`
-	Status      MessageStatus   `json:"status"`
-	CreatedAt   int64           `json:"createdAt"`
-	CompletedAt *int64          `json:"completedAt"`
-	Error       *ProtocolError  `json:"error"`
+	UIStates    map[string]json.RawMessage `json:"uiStates,omitempty"`
+	Parts       json.RawMessage            `json:"parts"`
+	ID          string                     `json:"id"`
+	ThreadID    string                     `json:"threadId"`
+	RunID       *string                    `json:"runId"`
+	Role        MessageRole                `json:"role"`
+	Format      TextFormat                 `json:"format"`
+	Content     string                     `json:"content"`
+	Status      MessageStatus              `json:"status"`
+	CreatedAt   int64                      `json:"createdAt"`
+	CompletedAt *int64                     `json:"completedAt"`
+	Error       *ProtocolError             `json:"error"`
 }
 
 type SnapshotRun struct {
