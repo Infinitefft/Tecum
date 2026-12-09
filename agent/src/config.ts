@@ -18,8 +18,6 @@ export interface Settings {
   modelTimeoutMs: number;
   runTimeoutMs: number;
   heartbeatMs: number;
-  recordingEnabled: boolean;
-  recordingPath: string;
   apiBaseUrl: string;
   rag?: RagConfig;
 }
@@ -149,13 +147,6 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
       value(environ, 'AGENT_HEARTBEAT', '15s'),
       'AGENT_HEARTBEAT',
     ),
-    recordingEnabled: parseRecordingEnabled(value(environ, 'AGENT_RECORDING_ENABLED', 'false')),
-    // 相对路径基于 agent/，保证 src、dist 以及不同启动目录使用同一位置。
-    recordingPath: resolve(
-      fileURLToPath(new URL('../', import.meta.url)),
-      value(environ, 'AGENT_RECORDING_DIR', '../.run-records'),
-      'records.sqlite',
-    ),
   };
 }
 
@@ -265,12 +256,6 @@ function readContextBudget(environ: NodeJS.ProcessEnv, prefix = 'MODEL') {
     throw new Error(`${prefix}_AUTO_COMPACT_TOKEN_LIMIT must be an integer between 4096 and CONTEXT_WINDOW - ${MODEL_MAX_OUTPUT_TOKENS + 4096}`);
   }
   return { contextWindow, autoCompactTokenLimit };
-}
-
-function parseRecordingEnabled(raw: string): boolean {
-  if (raw === 'true') return true;
-  if (raw === 'false') return false;
-  throw new Error('AGENT_RECORDING_ENABLED must be true or false');
 }
 
 function parseDurationMs(raw: string, key: string): number {

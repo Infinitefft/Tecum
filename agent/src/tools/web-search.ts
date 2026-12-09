@@ -1,6 +1,5 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
-import { recordToolInput } from '../recording/tool-input.js';
 
 const BOCHA_SEARCH_ENDPOINT = 'https://api.bochaai.com/v1/web-search';
 const SEARCH_TIMEOUT_MS = 10_000;
@@ -40,7 +39,6 @@ export function createWebSearchTool(apiKey: string) {
         count,
         ...(freshness === undefined ? {} : { freshness }),
       };
-      await recordToolInput(request, config);
       // 限制单次搜索等待时间。
       const timeoutSignal = AbortSignal.timeout(SEARCH_TIMEOUT_MS);
       // any() 合并信号：Run 取消或本次请求超时，任意一个发生就中止 fetch。

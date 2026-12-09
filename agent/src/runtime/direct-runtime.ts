@@ -1,6 +1,4 @@
 import type { ChatOpenAI } from '@langchain/openai';
-import type { BaseCallbackHandler } from '@langchain/core/callbacks/base';
-import { withRunRecording } from '../recording/with-run-recording.js';
 
 import { toPublicModel, type Settings } from '../config.js';
 import { buildModelClients, extractContentDelta, extractThinkingDelta } from './models.js';
@@ -18,7 +16,7 @@ export function createDirectRuntime(
   clients: Map<string, ChatOpenAI> = buildModelClients(settings),
 ): AgentRuntime {
   // 闭包让返回的 stream() 继续访问配置和客户端，无需 class、this 或全局单例。
-  return withRunRecording(settings, {
+  return {
     defaultModelId: settings.defaultModelId,
     models: settings.models.map(toPublicModel),
 
@@ -26,7 +24,6 @@ export function createDirectRuntime(
     async *stream(
       input: RunInput,
       externalSignal?: AbortSignal,
-      recordingCallbacks?: BaseCallbackHandler,
     ): AsyncGenerator<AgentEvent> {
       const model = clients.get(input.model_id);
       if (!model) {
@@ -67,7 +64,6 @@ export function createDirectRuntime(
         ];
         const chunks = await model.stream(messages, {
           signal,
-          ...(recordingCallbacks ? { callbacks: [recordingCallbacks] } : {}),
         });
 
         for await (const chunk of chunks) {
@@ -170,7 +166,7 @@ export function createDirectRuntime(
       };
       yield { type: 'run.completed', runId: input.run_id, payload: {} };
     },
-  });
+  };
 }
 
 /** 结束已开始的正文块；失败或取消时仍保留用户已经看到的内容。 */

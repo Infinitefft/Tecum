@@ -8,48 +8,54 @@ Tecum 的 Node.js + TypeScript Agent 模块。当前 HTTP 服务使用 Agent Run
 `evals/smoke-agent.ts` 可单独调用这条 Tool Calling 链路。
 `src/runtime/agent-runtime.ts` 已接入 `POST /runs`，支持文本流、Tool 生命周期、取消和失败收尾。
 `createDirectRuntime()` 保留为可手动切换的文本直出基线，没有自动回退路由。
-会话 Memory 已接入代码链路，真实模型与数据库联调仍待进行；RAG、Skills 仍待实现。
+会话 Memory 已接入代码链路，真实模型与数据库联调仍待进行；RAG 已接入，Skills 尚待实现。
 
 ## 目录与职责
 
 ```text
 src/
-├── index.ts                 服务启动与接线
-├── server.ts                HTTP 路由、SSE 编码与连接清理
+├── index.ts                 服务启动与退出清理
+├── server.ts                HTTP 路由、SSE 编码与连接生命周期
 ├── config.ts                环境变量、模型目录与配置校验
 ├── protocol.ts              请求、领域事件和 Runtime 类型契约
+├── agents/
+│   └── chat.ts              Chat 的工具选择、Prompt、Middleware 和按模型组装
+├── tasks/
+│   └── text.ts              独立的标题生成、提示词润色
+├── runtime/
+│   ├── agent-runtime.ts     Run 生命周期、暂停恢复、超时与最终收尾
+│   ├── stream-events.ts     调用框架流并转换正文、思考、工具事件
+│   ├── models.ts            模型客户端创建和输出差异处理
+│   └── direct-runtime.ts    不使用工具的文本直出基线
 ├── memory/
 │   ├── load-context.ts      查询历史、恢复并组装本轮模型上下文
 │   ├── messages.ts          框架消息的序列化与恢复
-│   ├── capture.ts           采集本轮最终上下文
+│   ├── capture.ts           捕获本轮最终上下文
 │   └── compaction.ts        自动与主动压缩
-├── runtime/
-│   ├── create-agent.ts      Agent、Prompt、Tools、Middleware 组装
-│   ├── models.ts            模型客户端创建、正文提取
-│   ├── direct-runtime.ts    普通模型的流式事件适配
-│   └── agent-runtime.ts     Agent 文本流、Tool 状态与运行终态适配
-├── recording/              独立监控采集，不参与业务记忆存储
-│   ├── with-run-recording.ts Run 生命周期及模型、工具回调采集
-│   ├── store.ts            监控 SQLite 数据读写
-│   └── tool-input.ts       工具输入的监控记录整理
-└── tools/
-    ├── web-search.ts        查询博查搜索，返回网页标题、URL 与摘要
-    ├── web-fetch.ts         读取公开网页的 HTML 或纯文本
-    └── presentation.ts      将工具输出整理为前端展示数据
-evals/
-└── smoke-agent.ts           真实模型与搜索调用的观察脚本
-tests/                      无需真实 API Key 的回归测试
+├── tools/                   网页搜索、读取网页、时间、HITL 和工具展示投影
+└── rag/                     文档切分、Embedding、入库与知识库检索
+
+evals/smoke-agent.ts         真实模型与搜索调用的观察脚本
+tests/                      现有回归测试
 ```
 
-组装与执行分开：`src/runtime/create-agent.ts` 决定 Agent 使用什么，Runtime 将执行过程转换成领域事件。
-Prompt 直接放在组装处，不再为一段字符串单独建模块。
-`createDirectRuntime()` 和 `createAgentRuntime()` 使用普通函数返回对象，
-配置与客户端由闭包持有；每轮运行的可变状态放在 `stream()` 内，不能在会话之间共享。
-`AgentRuntime` interface 只约束 HTTP 需要的形状，不要求 class、继承或空的生命周期方法。
+### 阅读主线
 
-现有异步生成器逐个交付事件，SSE 使用 `for await` 消费；无需额外回调队列。
-必要的输入校验、超时、工具循环限制、URL 安全检查和公开字段过滤仍保留。
-只调用一次的简单逻辑就地表达，有复用或独立边界职责的函数继续保留。
+1. `index.ts`：读取配置，创建 Runtime，启动 HTTP 服务。
+2. `agents/chat.ts`：确定 Chat 使用的工具、提示词和中间件，并为模型创建 Agent 与压缩组件。
+3. `server.ts` → `memory/load-context.ts`：接收 Go 请求，读取历史，恢复本轮上下文。
+4. `runtime/agent-runtime.ts`：管理一次 Run 的执行、取消、超时、暂停恢复和终态。
+5. `runtime/stream-events.ts`：启动 LangChain 执行，把内部流转换为项目领域事件，同时捕获最终上下文。
+6. 回到 `server.ts`：通过 SSE 把事件返回 Go。
+
+`tasks/text.ts` 的标题生成和提示词润色由独立 HTTP 接口触发，不进入聊天 Run。
+`agents/chat.ts` 中的调用上限、工具错误中间件、检查点、压缩与上下文捕获沿用原有实现。
+模型客户端可复用；正文、工具调用状态和捕获回调属于每次执行，不跨 Run 共享。
+
+2026-12-09：移除 Agent 的本地监控采集、SQLite 记录代码、RAG/工具采集钩子及专用验证脚本。
+业务历史、上下文快照、压缩、工具事件、必要的错误日志与资源清理保留；没有接入 LangSmith。
+`.env`、模型目录、模型预算、依赖版本与 Prompt 内容未修改。旧的 `AGENT_RECORDING_*` 环境变量不再读取，已有记录文件不删除。
+独立的 `monitor/` 项目未修改，此后不会再收到这套 Agent 采集产生的新记录。
 
 ## 配置与运行
 
@@ -84,7 +90,7 @@ DEEPSEEK_FLASH_AUTO_COMPACT_TOKEN_LIMIT=100000
 `SYSTEM_PROMPT_FILE=prompts/system.local.md` 指定。首次使用时自行创建
 `prompts/system.local.md` 并填写提示词；私人文件已被 Git 忽略。
 文件配置优先于原来的 `SYSTEM_PROMPT`，指定文件后若缺失、无法读取或为空，启动会明确报错。
-未设置文件路径时仍兼容 `SYSTEM_PROMPT` 和代码默认值。读取后继续追加 `create-agent.ts` 中的工具规则。
+未设置文件路径时仍兼容 `SYSTEM_PROMPT` 和代码默认值。读取后继续追加 `agents/chat.ts` 中的工具规则。
 
 `pnpm build` 不复制私人提示词。部署时单独上传文件或挂载到服务器，并设置 `SYSTEM_PROMPT_FILE`；
 相对路径始终以 `agent/` 为基准，也支持绝对路径。以后使用 Docker 时应在 `.dockerignore` 中排除此文件。
@@ -100,38 +106,6 @@ pnpm dev
 
 `pnpm typecheck` 检查完整源码，`pnpm test` 构建后运行离线回归测试。
 这些检查不会调用真实模型或搜索服务；`pnpm dev` 本身不进行完整类型检查。
-
-## 可选本地运行记录
-
-记录默认关闭；启用时使用 Node.js 22.19.0 或以上版本。只需在已有 `agent/.env` 中设置
-`AGENT_RECORDING_ENABLED=true`，按需设置 `AGENT_RECORDING_DIR=../.run-records`，然后重启 Agent。
-目录相对 `agent/` 解析，与启动位置无关；首次有用户身份的运行会创建 `records.sqlite`。
-本次实现没有修改本机 `.env` 或主动启动真实模型调用。
-
-Go 从已保存 Run 的用户归属传入可选 `user_id`，需要重启使用新代码的 Go 服务。
-脚本调用 `POST /runs` 时可提供明确的测试用户 ID；旧调用未提供身份时聊天照常执行，跳过记录并提示。
-Agent 是本机内部服务，这个字段不替代登录认证，不应接受不可信客户端直接声明身份。
-
-`src/recording/with-run-recording.ts` 负责 Run 生命周期及模型、工具回调，`store.ts` 负责独立 SQLite。
-记录包含提问、输入历史、各轮实际模型消息（含 System Prompt）、选定的调用参数、模型输出、
-接口公开的推理和用量、时间及状态。数据来自 SDK 消息与回调，不是底层 HTTP 抓包；接口未提供的内容不补造。
-片段在内存合并，开始与结束时写入；失败、取消和提前结束保留部分回复。
-调用参数使用字段白名单，写入前脱敏；记录异常只打印简短提示，不改变对外业务事件。
-若进程被强制终止或存储中途失败，可能留下没有终态的不完整记录。
-
-数据库独立于业务数据库和监控页面，平台不启动也能记录；业务不引用平台代码。
-已接入模型及逐次工具记录；Skills、RAG、平台查询和删除仍待后续阶段。
-
-工具记录保留模型原始参数、工具入口的实际参数、完整 ToolMessage、错误与起止时间。
-每次调用通过模型调用 ID、toolCallId 与框架执行 ID 关联，同名和并行调用各自保存。
-参数解析/校验失败、未知工具、额度拦截记为未执行；真实执行失败与 Run 最终失败分开，
-取消单列。统计时只有实际执行的成功、失败进入成功率分母；未结束或执行事实缺失不推测为成功。
-`tool-input.ts` 用框架内部事件采集校验后的参数，现有两个工具已接入，不产生新的 SSE 事件。
-后续新工具仍可通过通用回调记录结果；若需要准确的转换后参数，也应在函数入口调用此观察函数。
-
-离线最小验证：`pnpm check:record-store`、`pnpm check:model-recording`、`pnpm check:tool-recording`。
-使用假配置、本地模拟模型和临时数据库，结束后自动清理；不读取 `.env`、不调用真实模型。
-Node.js 22.19.0 会显示 SQLite 实验性 API 提示。
 
 ## 服务契约
 
@@ -195,7 +169,7 @@ Go 继续负责业务消息持久化、资源归属、Run 展示状态和 IM 事
 第一版只保证同一组 Node/Go 进程存活期间的恢复。刷新浏览器可通过已有快照恢复问题；Node 或 Go 重启后不支持断点续跑，提交旧回答会结束失效任务，也可以直接取消。
 检查点不是业务数据库持久化，也没有引入队列、分布式恢复或新业务表。
 
-Review 顺序：`tools/ask-user.ts` → `runtime/create-agent.ts` → `runtime/agent-runtime.ts` 中的 `prepareResume`、`stream` → `server.ts`。
+Review 顺序：`tools/ask-user.ts` → `agents/chat.ts` → `runtime/agent-runtime.ts` 中的 `prepareResume`、`stream` → `server.ts`。
 
 ### 新对话标题
 
@@ -268,7 +242,7 @@ Agent `/runs` 与 `/context/compact` 都只应放在本机或可信服务网络�
 2. 多次工具调用期间自动压缩；随后继续执行，最终保存摘要和新增工具消息。
 3. 主动压缩成功、无需压缩、会话忙碌、失败与取消；原始聊天正文不变。
 4. 摘要超限的一次截断重试、空摘要与普通网络错误不替换旧上下文。
-5. 多会话同时运行互不影响；关闭监控记录后以上业务仍可运行。
+5. 多会话同时运行互不影响。
 
 不调用工具时，成功事件按顺序输出：
 
@@ -367,7 +341,7 @@ OpenAI-compatible 接口相似并不意味着这些行为一致，当前也没�
 
 ## RAG 候选重排与阈值过滤（2026-10-04）
 
-2026-10-05 切分实验：完整 Embedding 输入预算调整为 256 个代理 token（含标题路径），overlap 继续按正文预算的 12.5%，当前目标最多 32。切分与 Embedding 校验、监控共用预算常量。已有文件需重新入库才会生效；本次没有自动重建索引，后续使用同一批约 10 条问题比较效果。
+2026-10-05 切分实验：完整 Embedding 输入预算调整为 256 个代理 token（含标题路径），overlap 继续按正文预算的 12.5%，当前目标最多 32。切分与 Embedding 校验共用预算常量。已有文件需重新入库才会生效；本次没有自动重建索引，后续使用同一批约 10 条问题比较效果。
 
 2026-10-10 当前链路为：当前用户范围向量 Top 20 + PostgreSQL BM25 Top 20 → 按 Chunk ID 去重并用 RRF 取 Top 20 → qwen3-rerank → 分数 ≥ 阈值 → 最多返回 5 个 Chunk。切分和 Embedding 模型不变；已有 Chunk 不自动补建 BM25 索引数据，仍可走向量召回，新上传才同时参与两路检索。
 
@@ -383,7 +357,6 @@ RERANK_SCORE_THRESHOLD=0.5
 
 Key 和完整 URL 不从 Embedding 配置推导；配置在首次检索时校验，缺失不影响普通聊天和文件入库。阈值允许 0～1，默认 0.5 只是实验起点，不能把重排分数当作跨请求的绝对置信度。单次请求含响应读取限时 30 秒，响应 Run 取消，无自动重试；故障按工具失败处理，不回退到未重排候选。无候选不请求重排，正常空结果包含资料不足提醒，不要求模型重复同一查询。
 
-监控在现有工具 metadata 中记录 BM25、RRF、重排与过滤阶段、耗时、阈值、两路候选/去重/达标/最终数量，以及候选 ID、两路原始分数与名次、RRF 分数和是否进入重排；不新增表。只有最终片段进入 ToolMessage 和现有三项评测，融合诊断不进入回答模型，前端来源协议不变。被过滤正文不送入回答模型，重排 Key 纳入脱敏。
 
 ### BM25 与 RRF 的实现和取舍
 
@@ -391,16 +364,16 @@ RAG 回答提示词集中在 `src/rag/search/index.ts` 的 `KNOWLEDGE_SEARCH_RUL
 
 当前 `knowledge_search` 为严格空参数工具，模型只决定是否调用，调用参数为 `{}`。Runtime 从 `input.messages` 最后一条用户消息读取原文，通过每次调用的 `originalQuestion` 上下文传给工具，向量 Embedding、BM25 和 rerank 使用同一份原文，保留空白，不改写或截断；2048 代理 token 的查询预算保持不变，超出时仍报错。缺少身份或非空白原始问题时工具失败，不回退到模型参数。普通聊天不要求存在该字段。
 
-同一 Run 暂停恢复沿用最初的问题，不拼接澄清回答或压缩摘要；新回合使用新问题。提示词禁止为改写关键词或补充子问题重复调用，本版不增加调用拦截、缓存、多轮指代消解或子问题检索。监控保留模型请求参数 `{}`，实际执行参数记录 `{ query, querySource: "original_question" }`；输出仍是 `{ query, results }` 和现有空结果提醒，评分规则及检索参数不变。该实验适用于当前独立问题评测集，人工核验原文传递、并发 Run 隔离、缺少问题失败及暂停恢复行为，再用同组约 10 条问题做 A/B。由用户自行重启 Agent，不自动占用 8001。
+同一 Run 暂停恢复沿用最初的问题，不拼接澄清回答或压缩摘要；新回合使用新问题。提示词禁止为改写关键词或补充子问题重复调用，本版不增加调用拦截、缓存、多轮指代消解或子问题检索。输出仍是 `{ query, results }` 和现有空结果提醒，评分规则及检索参数不变。该实验适用于当前独立问题评测集，人工核验原文传递、并发 Run 隔离、缺少问题失败及暂停恢复行为，再用同组约 10 条问题做 A/B。由用户自行重启 Agent，不自动占用 8001。
 
 - 部署先完成根 README 的扩展镜像和第 11 版迁移，无需新增 API Key。`search_text` 与向量在同一入库事务中写入；扩展负责持久化及删除同步，不维护 Agent 内存索引。
 - `pg_search 0.26.1` 使用 Jieba `search_mode=true` 索引标题路径和正文。查询用参数化 `|||` OR 匹配，自动沿用索引分词器，不解析用户搜索语法，不启用模糊匹配、同义词、自定义词典或实体硬过滤。
 - 两路都先按业务表限定用户，再按分数和 Chunk ID 取 20 条。BM25 使用共享索引词频统计，不按用户建立独立词频库。BM25 不保证对象绝对一致，需检查实际人名分词及命中。
 - RRF 两路等权，`score = Σ 1 / (60 + rank)`，名次从 1 开始，未召回的一路贡献为 0；同分按 Chunk ID，融合后取 20 条。它是排序分数，不能使用 0.5 阈值；阈值只用于 rerank。
 - BM25 零命中时向量候选继续融合；两路皆空跳过 rerank。任何检索或重排故障都返回工具错误，不静默降级；沿用 SQL 30 秒超时及取消后不交付结果的语义。
-- BM25 独有候选没有 `cosineDistance`，监控允许该字段缺失；最终 ToolMessage 不增加 BM25/RRF 分数或名次，已有重排分数与来源保持不变。
+- BM25 独有候选没有 `cosineDistance`；最终 ToolMessage 不增加 BM25/RRF 分数或名次，已有重排分数与来源保持不变。
 - 本次仅运行必要类型/编译检查，不运行自动测试脚本。后续统一验收上传、删除、替换、重启保留、权限隔离、两路去重和上限、空结果、失败与取消、来源偏移。固定约 10 条独立问题做 A/B，同时核查关键证据是否被 RRF 提前淘汰，不承诺指标增幅。
 
 2026-10-10 本机部署核验：升级前备份已保存至 `storage/db-backups/eterion-before-bm25-20261010.dump`，镜像构建与第 11 版迁移成功；数据库确认 `vector 0.8.6`、`pg_search 0.26.1`，BM25 索引有效且 ready。已有 650 条 Chunk 的 `search_text` 均为空，未补建旧数据。实际分词保留完整“宋知雨”，并识别九月、实习、正式、奖励；带用户权限的 BM25 查询可执行，目前零命中符合旧数据未补建的状态。Agent/监控类型检查及 Agent 构建通过；尚未验收新上传资料的正向召回、端到端对话或评测增幅。
 
-离线验证：`pnpm test`、`pnpm check:rag-search-recording`；监控执行 `pnpm typecheck`、`pnpm check:rag-search`、`pnpm check:rag-evaluation`。2026-10-04 最小真实接口验证使用两段合成文本，确认端点/权限和 0.5 过滤可用；未重跑用户评测集，不承诺指标提升。全量测试中原有 4 项 Agent Runtime 断言失败已在修改前 HEAD 复现，涉及上下文终态和工具上限，与重排无关。
+离线验证：`pnpm test`；监控执行 `pnpm typecheck`、`pnpm check:rag-search`、`pnpm check:rag-evaluation`。2026-10-04 最小真实接口验证使用两段合成文本，确认端点/权限和 0.5 过滤可用；未重跑用户评测集，不承诺指标提升。全量测试中原有 4 项 Agent Runtime 断言失败已在修改前 HEAD 复现，涉及上下文终态和工具上限，与重排无关。

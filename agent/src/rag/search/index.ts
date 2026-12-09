@@ -2,12 +2,11 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { validateRagConfig } from '../config.js';
 import { embedQuery } from '../embedding.js';
-import { createRagStore, SEARCH_LIMIT } from '../store.js';
+import { createRagStore } from '../store.js';
 import type { RagConfig, SearchHit, SearchInput } from '../types.js';
-import { recordRagStage, recordToolInput, type RagStageEvent } from '../../recording/tool-input.js';
 import type { ToolPresentation } from '../../tools/presentation.js';
-import { rerankChunks, selectRerankedChunks, validateRerankConfig, RERANK_MODEL, RESULT_LIMIT } from './rerank.js';
-import { fuseCandidates, FUSION_LIMIT, RRF_CONSTANT } from './fusion.js';
+import { rerankChunks, selectRerankedChunks, validateRerankConfig } from './rerank.js';
+import { fuseCandidates, FUSION_LIMIT } from './fusion.js';
 
 export const KNOWLEDGE_SEARCH_RULES = `
 你可以根据任务需要使用 knowledge_search 检索当前用户上传的资料：
@@ -59,69 +58,22 @@ export function createRagSearcher(config: RagConfig | undefined) {
   const rerank = validateRerankConfig(config?.rerank);
   const store = createRagStore(settings.databaseUrl);
   return {
-    async search({ userId, query }: SearchInput, signal?: AbortSignal,
-      observe?: (event: RagStageEvent) => Promise<void>): Promise<SearchHit[]> {
+    async search({ userId, query }: SearchInput, signal?: AbortSignal): Promise<SearchHit[]> {
       signal?.throwIfAborted();
       if (!z.uuid().safeParse(userId).success) throw new Error('RAG userId must be a UUID');
-      async function stage<T>(name: RagStageEvent['name'], details: Pick<RagStageEvent, 'model' | 'dimensions' | 'limit'>,
-        action: () => Promise<T>, count?: (value: T) => number): Promise<T> {
-        const startedAt = Date.now();
-        await observe?.({ name, status: 'running', startedAt, ...details });
-        try {
-          const value = await action();
-          await observe?.({ name, status: 'completed', startedAt, endedAt: Date.now(), ...details,
-            ...(count ? { resultCount: count(value) } : {}) });
-          return value;
-        } catch (error) {
-          await observe?.({ name, status: signal?.aborted ? 'cancelled' : 'failed', startedAt,
-            endedAt: Date.now(), ...details,
-            error: { name: error instanceof Error ? error.name : 'UnknownError',
-              message: error instanceof Error ? error.message : 'RAG stage failed' } });
-          throw error;
-        }
-      }
-      // 监控采集：仅记录模型、维度、数量和时间，不保存向量或连接参数；记录失败不影响业务执行。
-      const embedding = await stage('query_embedding', { model: settings.model, dimensions: settings.dimensions },
-        () => embedQuery(query, settings, signal));
+      const embedding = await embedQuery(query, settings, signal);
       signal?.throwIfAborted();
-      const vectorHits = await stage('vector_search', { limit: SEARCH_LIMIT }, () => store.searchChunks(userId, embedding, signal),
-        (results) => results.length);
-      const keywordHits = await stage('bm25_search', { limit: SEARCH_LIMIT },
-        () => store.searchKeywordChunks(userId, query, signal), (results) => results.length);
+      const vectorHits = await store.searchChunks(userId, embedding, signal);
+      const keywordHits = await store.searchKeywordChunks(userId, query, signal);
       signal?.throwIfAborted();
-      const fusionStartedAt = Date.now();
       const fused = fuseCandidates(vectorHits, keywordHits);
       const candidates = fused.slice(0, FUSION_LIMIT);
-      const rerankIds = new Set(candidates.map((hit) => hit.chunkId));
-      // 这里只记录 ID、分数和名次，被淘汰的正文不进入 ToolMessage。
-      await observe?.({ name: 'rrf_fusion', status: 'completed', startedAt: fusionStartedAt, endedAt: Date.now(),
-        vectorCount: vectorHits.length, bm25Count: keywordHits.length, candidateCount: fused.length,
-        rankConstant: RRF_CONSTANT, limit: FUSION_LIMIT, resultCount: candidates.length,
-        fusionCandidates: fused.map(({ chunkId, cosineDistance, bm25Score, vectorRank, bm25Rank, rrfScore }) => ({
-          chunkId, rrfScore, selected: rerankIds.has(chunkId),
-          ...(cosineDistance !== undefined ? { cosineDistance } : {}),
-          ...(bm25Score !== undefined ? { bm25Score } : {}),
-          ...(vectorRank !== undefined ? { vectorRank } : {}),
-          ...(bm25Rank !== undefined ? { bm25Rank } : {}),
-        })),
-      });
       signal?.throwIfAborted();
-      const ranked = candidates.length ? await stage('rerank', { model: RERANK_MODEL },
-        () => rerankChunks(query, candidates, rerank, signal), (results) => results.length) : [];
+      const ranked = candidates.length ? await rerankChunks(query, candidates, rerank, signal) : [];
       signal?.throwIfAborted();
-      const startedAt = Date.now();
       const results = selectRerankedChunks(ranked, rerank.threshold);
-      const selected = new Set(results.map((hit) => hit.chunkId));
-      // 监控元数据与工具返回分开，被过滤的正文不进入 ToolMessage。
-      await observe?.({ name: 'filter', status: 'completed', startedAt, endedAt: Date.now(),
-        threshold: rerank.threshold, candidateCount: candidates.length, limit: RESULT_LIMIT,
-        qualifiedCount: ranked.filter((hit) => hit.rerankScore! >= rerank.threshold).length,
-        resultCount: results.length,
-        candidates: ranked.map((hit) => ({ chunkId: hit.chunkId, rerankScore: hit.rerankScore!,
-          selected: selected.has(hit.chunkId) })),
-      });
       signal?.throwIfAborted();
-      // 融合诊断只进入监控，回答模型仍然只接收最终片段及原有来源、重排信息。
+      // 回答模型只接收最终片段及原有来源、重排信息。
       return results.map(({ bm25Score, vectorRank, bm25Rank, rrfScore, ...hit }) => hit);
     },
     close: store.close,
@@ -143,13 +95,10 @@ export function createKnowledgeSearchTool(config: RagConfig | undefined) {
       if (!question.success) throw new Error('knowledge_search requires the original user question');
       const query = question.data;
       if (closed) throw new Error('knowledge_search is closed');
-      await recordToolInput({ query, querySource: 'original_question' }, runtime);
       runtime?.signal?.throwIfAborted();
       // 同步创建并保存组件，不在 await 之间切换共享实例；未调用时不校验配置或建池。
       searcher ??= createRagSearcher(config);
-      // 监控采集：阶段事件只进入本次工具回调；记录失败不影响业务执行。
-      const results = await searcher.search({ userId: identity.data.userId, query }, runtime?.signal,
-        (event) => recordRagStage(event, runtime));
+      const results = await searcher.search({ userId: identity.data.userId, query }, runtime?.signal);
       return { query, results, ...(results.length ? {} : {
         message: '检索已正常完成，未找到足够相关的资料。这不是工具故障，请勿对同一查询重复重试；请告知用户当前资料不足以支持回答。',
       }) };

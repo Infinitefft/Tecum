@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import type { createKnowledgeSearchTool } from '../rag/search/index.js';
-import { KNOWLEDGE_SEARCH_RULES } from '../rag/search/index.js';
+import { createKnowledgeSearchTool, KNOWLEDGE_SEARCH_RULES } from '../rag/search/index.js';
 import type { ChatOpenAI } from '@langchain/openai';
 import {
   type AnyAgentMiddleware,
@@ -13,12 +12,14 @@ import {
 } from 'langchain';
 
 import { MemorySaver } from '@langchain/langgraph';
-import type { createWebSearchTool } from '../tools/web-search.js';
-import type { webFetch } from '../tools/web-fetch.js';
-import type { askUser } from '../tools/ask-user.js';
-import type { getTurnTime } from '../tools/get-turn-time.js';
+import { createWebSearchTool } from '../tools/web-search.js';
+import { webFetch } from '../tools/web-fetch.js';
+import { askUser } from '../tools/ask-user.js';
+import { getTurnTime } from '../tools/get-turn-time.js';
 import { captureContextMiddleware, captureContextSchema } from '../memory/capture.js';
-import type { createContextCompaction } from '../memory/compaction.js';
+import { createContextCompaction, estimateTokens } from '../memory/compaction.js';
+import { toJsonSchema } from '@langchain/core/utils/json_schema';
+import type { Settings } from '../config.js';
 
 const MAX_TOOL_CALLS = 30;
 const MAX_MODEL_CALLS = 20;
@@ -57,7 +58,7 @@ const agentContextSchema = captureContextSchema.extend({
   inputMessageCreatedAt: z.number().optional(),
 });
 
-export interface CreateWebAgentOptions {
+export interface CreateChatAgentOptions {
   model: ChatOpenAI;
   // 调用方只传基础 Prompt，工具规则由组装处统一追加。
   prompt: string;
@@ -78,7 +79,7 @@ export interface CreateWebAgentOptions {
  *
  * Tool 错误提示不要包含原始 error.message，它可能带有内部网络信息。
  */
-export function createWebAgent(options: CreateWebAgentOptions): WebAgent {
+export function createChatAgent(options: CreateChatAgentOptions): ChatAgent {
   const tools = [...options.tools];
   const systemPrompt = buildSystemPrompt(options.prompt,
     tools.some((tool) => tool.name === 'knowledge_search'), tools.some((tool) => tool.name === 'ask_user'),
@@ -124,8 +125,46 @@ export function buildSystemPrompt(prompt: string, includeKnowledgeSearch = true,
 }
 
 /** 仅供内部 Runtime 使用；HTTP 与前端仍只依赖项目自己的事件协议。 */
-export type WebAgent = ReactAgent<AgentTypeConfig<
+export type ChatAgent = ReactAgent<AgentTypeConfig<
   Record<string, unknown>,
   undefined,
   typeof agentContextSchema
 >>;
+
+/** Chat 的工具与压缩按模型组装一次；每轮消息和执行状态由 Runtime 独立管理。 */
+export function createChatAgents(
+  settings: Settings,
+  clients: Map<string, ChatOpenAI>,
+  summaryClients: Map<string, ChatOpenAI>,
+) {
+  const knowledgeSearch = createKnowledgeSearchTool(settings.rag);
+  const tools = [
+    createWebSearchTool(settings.bochaApiKey),
+    webFetch,
+    knowledgeSearch.tool,
+    askUser,
+    getTurnTime,
+  ] as const;
+
+  const agents = new Map<string, ChatAgent>();
+  const compactions = new Map<string, ReturnType<typeof createContextCompaction>>();
+  const fixedInputTokens = estimateTokens(buildSystemPrompt(settings.systemPrompt))
+    + estimateTokens(tools.map((tool) => ({ name: tool.name, description: tool.description, parameters: toJsonSchema(tool.schema) })));
+
+  // 按模型组装一次；每次 stream() 的消息和运行状态仍彼此独立。
+  for (const [modelId, model] of clients) {
+    const config = settings.models.find((entry) => entry.id === modelId);
+    const summaryModel = summaryClients.get(modelId);
+    if (!config || !summaryModel) throw new Error('Missing memory model configuration');
+    const compaction = createContextCompaction(summaryModel, config.contextWindow, fixedInputTokens, config.autoCompactTokenLimit);
+    compactions.set(modelId, compaction);
+    agents.set(modelId, createChatAgent({
+      model,
+      prompt: settings.systemPrompt,
+      tools,
+      compaction: compaction.middleware,
+    }));
+  }
+
+  return { agents, compactions, fixedInputTokens, close: knowledgeSearch.close };
+}
