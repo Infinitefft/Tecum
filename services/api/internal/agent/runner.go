@@ -5,6 +5,8 @@ package agent
 import (
 	"context"
 	"encoding/json"
+
+	"github.com/google/uuid"
 )
 
 // Message is one persisted conversation message sent to the Agent.
@@ -143,6 +145,15 @@ type CompactInput struct {
 	ModelID          string                  `json:"model_id"`
 	AgentContext     json.RawMessage         `json:"agent_context"`
 	History          []ContextHistoryMessage `json:"history"`
+	UIBlockStates    []UIBlockContext        `json:"ui_block_states,omitempty"`
+}
+
+// 当前交互值与卡片结构一起提供，压缩后的历史也能解释状态键的含义。
+type UIBlockContext struct {
+	MessageID uuid.UUID       `json:"message_id"`
+	BlockID   string          `json:"block_id"`
+	Values    json.RawMessage `json:"values"`
+	Tree      json.RawMessage `json:"tree"`
 }
 
 type TitleInput struct {

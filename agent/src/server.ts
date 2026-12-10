@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { attachSessionStart, restoreContext, serializeContext } from './memory/messages.js';
 import { isContextLimitError } from './memory/compaction.js';
+import { attachUIState, uiBlockStatesSchema } from './memory/ui-state.js';
 
 import type { Settings } from './config.js';
 import { runFailed, runRequestSchema, resumeRequestSchema, type AgentEvent, type AgentRuntime, type RunInput } from './protocol.js';
@@ -13,6 +14,7 @@ const contextRequestSchema = z.object({
   session_started_at: z.number().int().nonnegative().optional(),
   model_id: z.string().min(1),
   agent_context: z.unknown().optional(),
+  ui_block_states: uiBlockStatesSchema.optional(),
   history: z.array(z.object({
     id: z.string().uuid(), role: z.enum(['user', 'assistant', 'system']),
     status: z.string(), content: z.string(),
@@ -34,7 +36,7 @@ function restoreRequestContext(input: z.infer<typeof contextRequestSchema>) {
     }
     messages.push(contextMessage);
   }
-  return messages;
+  return attachUIState(messages, input.ui_block_states ?? []);
 }
 
 /** 创建 HTTP 服务，负责请求校验、领域事件传输和连接生命周期。 */

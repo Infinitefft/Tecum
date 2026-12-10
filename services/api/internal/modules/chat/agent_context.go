@@ -26,11 +26,12 @@ type historyMessage struct {
 }
 
 type historyPage struct {
-	InputMessageCreatedAt int64            `json:"input_message_created_at"`
-	SessionStartedAt      int64            `json:"session_started_at"`
-	AgentContext          json.RawMessage  `json:"agent_context,omitempty"`
-	Messages              []historyMessage `json:"messages"`
-	NextCursor            *string          `json:"next_cursor"`
+	InputMessageCreatedAt int64                  `json:"input_message_created_at"`
+	SessionStartedAt      int64                  `json:"session_started_at"`
+	AgentContext          json.RawMessage        `json:"agent_context,omitempty"`
+	Messages              []historyMessage       `json:"messages"`
+	NextCursor            *string                `json:"next_cursor"`
+	UIBlockStates         []agent.UIBlockContext `json:"ui_block_states,omitempty"`
 }
 
 // Only an active Run's bearer capability can read its history. The capability
@@ -112,6 +113,12 @@ func (r *GormRepository) readHistoryPage(ctx context.Context, run Run, cursor uu
 		return nil, err
 	}
 	page := &historyPage{InputMessageCreatedAt: anchor.CreatedAt.UnixMilli(), SessionStartedAt: chat.CreatedAt.UnixMilli(), AgentContext: saved, Messages: make([]historyMessage, 0, len(rows))}
+	if cursor == uuid.Nil {
+		page.UIBlockStates, err = readUIBlockContext(ctx, r.db, run.ChatID, anchor)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if len(rows) > pageSize {
 		rows = rows[:pageSize]
 		cursor := rows[len(rows)-1].ID.String()
@@ -211,6 +218,10 @@ func (r *GormRepository) compactContext(ctx context.Context, userID, chatID uuid
 		for _, row := range rows {
 			input.History = append(input.History, agent.ContextHistoryMessage{ID: row.ID.String(), Role: string(row.Role), Status: string(row.Status), Content: row.Content})
 		}
+		input.UIBlockStates, err = readUIBlockContext(ctx, tx, chatID, target)
+		if err != nil {
+			return err
+		}
 		result, err = compactor.Compact(ctx, input)
 		if err != nil {
 			return err
@@ -298,6 +309,17 @@ func (r *GormRepository) readContextUsageInput(ctx context.Context, userID, chat
 		}
 		for _, row := range rows {
 			input.History = append(input.History, agent.ContextHistoryMessage{ID: row.ID.String(), Role: string(row.Role), Status: string(row.Status), Content: row.Content})
+		}
+		var anchor Message
+		if err := tx.Where("chat_id = ?", chatID).Order("created_at DESC, id DESC").First(&anchor).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return nil
+			}
+			return err
+		}
+		input.UIBlockStates, err = readUIBlockContext(ctx, tx, chatID, anchor)
+		if err != nil {
+			return err
 		}
 		return nil
 	}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})

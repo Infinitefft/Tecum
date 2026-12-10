@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { runInputSchema, type RunInput, type RunRequest } from '../protocol.js';
 import { HumanMessage, AIMessage, type BaseMessage } from '@langchain/core/messages';
 import { attachSessionStart, restoreContext } from './messages.js';
+import { attachUIState, uiBlockStatesSchema } from './ui-state.js';
 
 const historyPageSchema = z.object({
   session_started_at: z.number().int().nonnegative().optional(),
@@ -14,6 +15,7 @@ const historyPageSchema = z.object({
   })),
   next_cursor: z.string().uuid().nullable(),
   agent_context: z.unknown().optional(),
+  ui_block_states: uiBlockStatesSchema.optional(),
 });
 
 /**
@@ -36,6 +38,7 @@ export async function buildRunInput(
   const cursors = new Set<string>();
   let needsSessionStart = true;
   let inputMessageCreatedAt: number | undefined;
+  let uiBlockStates: z.infer<typeof uiBlockStatesSchema> = [];
   do {
     const url = new URL(`/internal/agent/runs/${request.run_id}/messages`, apiBaseUrl);
     if (cursor) url.searchParams.set('after', cursor);
@@ -48,7 +51,10 @@ export async function buildRunInput(
     });
     if (!response.ok) throw new Error('Conversation history request failed');
     const page = historyPageSchema.parse(await response.json());
-    if (!cursor) inputMessageCreatedAt = page.input_message_created_at;
+    if (!cursor) {
+      inputMessageCreatedAt = page.input_message_created_at;
+      uiBlockStates = page.ui_block_states ?? [];
+    }
     if (!cursor && page.agent_context != null) {
       contextMessages.push(...restoreContext(page.agent_context));
       // 已保存的上下文保持原样，包括压缩后的摘要，不能给增量消息再次加时间。
@@ -80,5 +86,5 @@ export async function buildRunInput(
     run_id: request.run_id, user_id: request.user_id,
     thread_id: request.thread_id, model_id: request.model_id, messages,
     ...(inputMessageCreatedAt === undefined ? {} : { input_message_created_at: inputMessageCreatedAt }),
-  }), contextMessages };
+  }), contextMessages: attachUIState(contextMessages, uiBlockStates) };
 }
