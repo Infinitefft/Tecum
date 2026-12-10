@@ -7,7 +7,8 @@ import (
 )
 
 type CreateChatRequest struct {
-	Title string `json:"title"`
+	Title string  `json:"title"`
+	Type  *string `json:"type"`
 }
 
 type UpdateChatRequest struct {
@@ -17,6 +18,7 @@ type UpdateChatRequest struct {
 // Thread list endpoints intentionally keep their existing snake_case dates;
 // apps/web/src/api/im.ts maps them to Unix milliseconds.
 type ChatResponse struct {
+	Type      *string   `json:"type,omitempty"`
 	ID        string    `json:"id"`
 	Title     string    `json:"title"`
 	CreatedAt time.Time `json:"created_at"`
@@ -24,10 +26,11 @@ type ChatResponse struct {
 }
 
 type SnapshotThread struct {
-	ID        string `json:"id"`
-	Title     string `json:"title"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
+	Type      *string `json:"type,omitempty"`
+	ID        string  `json:"id"`
+	Title     string  `json:"title"`
+	CreatedAt int64   `json:"createdAt"`
+	UpdatedAt int64   `json:"updatedAt"`
 }
 
 type SnapshotMessage struct {

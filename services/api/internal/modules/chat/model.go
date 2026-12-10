@@ -59,9 +59,11 @@ const (
 
 // Chat 属于一个用户，是消息和 Run 的顶层容器。
 type Chat struct {
-	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
-	UserID    uuid.UUID `gorm:"type:uuid;index"`
-	Title     string
+	ID     uuid.UUID `gorm:"type:uuid;primaryKey"`
+	UserID uuid.UUID `gorm:"type:uuid;index"`
+	Title  string
+	// nil 保留普通聊天的原有语义，creation 表示创作会话。
+	Type      *string
 	LastSeq   int64
 	CreatedAt time.Time
 	UpdatedAt time.Time

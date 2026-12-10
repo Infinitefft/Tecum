@@ -1,16 +1,18 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { Fragment, useRef, useState, type KeyboardEvent } from 'react';
+import { ChevronDown, MessageCircle, Palette } from 'lucide-react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { getApiError } from '@/api/errors';
 import { deleteThread, updateThreadTitle } from '@/api/im';
-import { createChatDetailPath, routePaths } from '@/app/routePaths';
+import { createChatDetailPath, createCreationDetailPath, routePaths } from '@/app/routePaths';
 import deleteIconUrl from '@/assets/icons/chat-delete.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
-import type { ThreadId } from '@/service/im/types';
-import { useIMStore } from '@/store/im-store';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import type { ThreadId } from '@/service/im/types';
+import { useAuthStore } from '@/store/auth-store';
+import { useIMStore } from '@/store/im-store';
 
 interface ChatHistoryListProps {
   onNavigate: () => void;
@@ -102,7 +104,8 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
   if (!thread) return null;
 
   const displayTitle = thread.title || '新对话';
-  const threadPath = createChatDetailPath(thread.id);
+  const isCreation = thread.type === 'creation';
+  const threadPath = isCreation ? createCreationDetailPath(thread.id) : createChatDetailPath(thread.id);
 
   function openRenameDialog() {
     setIsMenuOpen(false);
@@ -185,7 +188,7 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
       });
       useIMStore.getState().markThreadRead(threadId);
       if (location.pathname === threadPath) {
-        void navigate(routePaths.chat, { replace: true });
+        void navigate(isCreation ? routePaths.creation : routePaths.chat, { replace: true });
       }
     } catch (error) {
       setDeleteError(getThreadActionError(error, '删除会话失败，请稍后重试'));
@@ -451,51 +454,70 @@ function getThreadActionError(error: unknown, fallback: string) {
   return getApiError(error)?.message ?? (error instanceof Error ? error.message : fallback);
 }
 
-/** 侧边栏直接消费 Store 已按 updatedAt 排好序的 Thread 列表。 */
-export function ChatHistoryList({ onNavigate }: ChatHistoryListProps) {
-  // selector 本身就是订阅：Store 更新后 React 自动刷新，无需再复制到本地 state。
-  const threads = useIMStore((state) => state.threads);
-  const loadState = useIMStore((state) => state.threadListLoadState);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const yesterday = new Date(today);
-  yesterday.setDate(yesterday.getDate() - 1);
-  const weekAgo = new Date(today);
-  weekAgo.setDate(weekAgo.getDate() - 7);
-  let previousGroup = '';
+interface HistoryGroupProps extends ChatHistoryListProps {
+  title: string;
+  kind: 'chat' | 'creation' | 'recent';
+  threadIds: ThreadId[];
+}
+
+/** 只保存显隐和展示数量，条目仍读取同一份 Store 数据。 */
+function HistoryGroup({ title, kind, threadIds, onNavigate }: HistoryGroupProps) {
+  const contentId = useId();
+  const [isOpen, setIsOpen] = useState(true);
+  const [visibleCount, setVisibleCount] = useState(5);
+  const visibleIds = kind === 'recent' ? threadIds : threadIds.slice(0, visibleCount);
+
+  function toggle() {
+    setIsOpen(!isOpen);
+    // 收起即重置；再次打开分类时从五条开始，最近始终显示全部。
+    setVisibleCount(5);
+  }
 
   return (
-    <section className='recent-section' aria-labelledby='recent-chat-heading'>
-      <div className='section-heading-row'>
-        <h2 id='recent-chat-heading'>最近会话</h2>
-      </div>
-
-      {/* 已有数据时优先保留列表，重新加载不会把整个列表替换成提示。 */}
-      {threads.length > 0 ? (
-        <nav className='conversation-nav' aria-label='最近会话'>
-          {threads.map((thread) => {
-            const group = thread.updatedAt >= today.getTime() ? '今天'
-              : thread.updatedAt >= yesterday.getTime() ? '昨天'
-                : thread.updatedAt >= weekAgo.getTime() ? '近 7 天' : '更早';
-            const showGroup = group !== previousGroup;
-            previousGroup = group;
-            return (
-              <Fragment key={thread.id}>
-                {showGroup ? <h3 className='conversation-group-heading'>{group}</h3> : null}
-                <ThreadHistoryItem threadId={thread.id} onNavigate={onNavigate} />
-              </Fragment>
-            );
-          })}
+    <section className='history-group' aria-label={title}>
+      <h2 className='history-group-heading'>
+        <button type='button' onClick={toggle} aria-expanded={isOpen} aria-controls={contentId}>
+          <ChevronDown className={isOpen ? '' : 'is-collapsed'} size={14} aria-hidden='true' />
+          {kind === 'chat' && <MessageCircle size={16} aria-hidden='true' />}
+          {kind === 'creation' && <Palette size={16} aria-hidden='true' />}
+          <span>{title}</span>
+        </button>
+      </h2>
+      <div id={contentId} hidden={!isOpen}>
+        <nav className='history-group-items' aria-label={`${title}会话`}>
+          {visibleIds.map((threadId) => <ThreadHistoryItem key={threadId} threadId={threadId} onNavigate={onNavigate} />)}
         </nav>
-      ) : loadState.status === 'loading' ? (
-        <p className='conversation-empty'>正在加载会话…</p>
-      ) : loadState.status === 'error' ? (
-        <p className='conversation-empty' role='alert'>
-          {loadState.message || '无法加载会话列表'}
-        </p>
-      ) : (
-        <p className='conversation-empty'>发送第一条消息后，会话会显示在这里。</p>
-      )}
+        {threadIds.length === 0 && <p className='conversation-empty'>暂无会话</p>}
+        {kind !== 'recent' && visibleCount < threadIds.length && (
+          <button className='history-show-more' type='button' onClick={() => setVisibleCount(visibleCount + 5)}>展开显示</button>
+        )}
+      </div>
     </section>
+  );
+}
+
+/** 全量数据按类型派生分类，最近保留完整时间顺序。 */
+export function ChatHistoryList({ onNavigate }: ChatHistoryListProps) {
+  const threads = useIMStore((state) => state.threads);
+  const loadState = useIMStore((state) => state.threadListLoadState);
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+
+  return (
+    <div className='history-sections'>
+      {threads.length === 0 && loadState.status === 'loading' ? (
+        <p className='conversation-empty'>正在加载会话…</p>
+      ) : threads.length === 0 && loadState.status === 'error' ? (
+        <p className='conversation-empty' role='alert'>{loadState.message || '无法加载会话列表'}</p>
+      ) : (
+        <>
+          <HistoryGroup key={`chat-${sessionVersion}`} title='聊天' kind='chat'
+            threadIds={threads.filter((thread) => thread.type === undefined || thread.type === null).map((thread) => thread.id)} onNavigate={onNavigate} />
+          <HistoryGroup key={`creation-${sessionVersion}`} title='创作' kind='creation'
+            threadIds={threads.filter((thread) => thread.type === 'creation').map((thread) => thread.id)} onNavigate={onNavigate} />
+          <HistoryGroup key={`recent-${sessionVersion}`} title='最近' kind='recent'
+            threadIds={threads.map((thread) => thread.id)} onNavigate={onNavigate} />
+        </>
+      )}
+    </div>
   );
 }

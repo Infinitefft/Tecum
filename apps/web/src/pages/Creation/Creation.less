@@ -1,0 +1,214 @@
+.creation-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--canvas);
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+  }
+}
+
+.creation-header {
+  flex-shrink: 0;
+  display: flex;
+  justify-content: center;
+  padding: 22px 24px;
+}
+
+.creation-navigation {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 999px;
+  background: #f5f5f3;
+
+  a {
+    padding: 9px 25px;
+    border-radius: 999px;
+    color: var(--muted);
+    font-size: 14px;
+    transition: background 140ms ease, color 140ms ease;
+
+    &:hover { color: var(--ink); }
+
+    &[aria-current='page'] {
+      color: var(--ink);
+      background: #fff;
+      box-shadow: 0 2px 8px #20212308;
+    }
+  }
+}
+
+.creation-home {
+  width: min(960px, calc(100% - 64px));
+  margin: clamp(48px, 13vh, 140px) auto 60px;
+}
+
+.creation-intro {
+  margin-bottom: 34px;
+  text-align: center;
+
+  h1 {
+    margin: 17px 0 12px;
+    font-size: clamp(24px, 2.8vw, 34px);
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1.5;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+  }
+}
+
+.creation-brand { object-fit: contain; }
+
+.creation-composer {
+  padding: 22px;
+  border: 1px solid #e6e8e5;
+  border-radius: 25px;
+  background: linear-gradient(135deg, #fafcfb, #f8fafc);
+  box-shadow: 0 10px 35px #293a4906;
+
+  &:focus-within {
+    border-color: #b8c5ca;
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    min-height: 124px;
+    max-height: 320px;
+    padding: 0;
+    resize: vertical;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.8;
+
+    &::placeholder { color: #939a9b; }
+  }
+}
+
+.creation-composer-toolbar,
+.creation-parameters {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.creation-composer-toolbar {
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.creation-parameters { flex-wrap: wrap; gap: 8px; }
+
+.creation-mode,
+.creation-parameter,
+.creation-ratio {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: #626b70;
+  font-size: 13px;
+}
+
+.creation-mode { background: #e9f0ee; color: #46695f; }
+.creation-parameter:disabled { cursor: default; opacity: 0.7; }
+
+.creation-ratio {
+  &:hover { background: #edf0ef; }
+
+  select {
+    max-width: 125px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+}
+
+.creation-send {
+  flex-shrink: 0;
+  display: grid;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #e4e8e5;
+  color: #a2aaa5;
+  cursor: not-allowed;
+}
+
+.creation-availability {
+  margin: 14px 0 0;
+  color: var(--quiet);
+  font-size: 12px;
+  text-align: center;
+}
+
+.creation-empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 24px 120px;
+  text-align: center;
+
+  h1 { margin: 22px 0 10px; font-size: 22px; font-weight: 500; }
+  p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
+}
+
+.creation-empty-icon {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  place-items: center;
+  border-radius: 23px;
+  background: #f1f5f3;
+  color: #6d8b80;
+}
+
+.creation-start-link {
+  margin-top: 26px;
+  padding: 10px 22px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 14px;
+
+  &:hover { background: #f7f8f6; }
+}
+
+@media (max-width: 800px) {
+  .creation-header { padding-top: 78px; }
+  .creation-home { width: calc(100% - 32px); margin-top: 48px; }
+}
+
+@media (max-width: 480px) {
+  .creation-composer { padding: 17px; border-radius: 20px; }
+  .creation-intro { margin-bottom: 26px; }
+  .creation-composer-toolbar { align-items: flex-end; }
+  .creation-parameters { gap: 4px; }
+  .creation-mode, .creation-parameter, .creation-ratio { padding: 6px 7px; font-size: 12px; }
+}

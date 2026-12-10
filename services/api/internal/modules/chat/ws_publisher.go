@@ -66,6 +66,7 @@ func (p *Publisher) ThreadUpdated(userID string, thread Chat, seq int64) {
 	p.publish(userID, ThreadEvent{
 		Type: EventThreadUpdated, ThreadID: thread.ID.String(), SeqID: seq,
 		Timestamp: p.now().UnixMilli(), Payload: ThreadUpdatedPayload{
+			Type:  thread.Type,
 			Title: thread.Title, CreatedAt: thread.CreatedAt.UnixMilli(), UpdatedAt: thread.UpdatedAt.UnixMilli(),
 		},
 	})

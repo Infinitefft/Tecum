@@ -24,6 +24,7 @@ var (
 	ErrRepositoryIdempotencyConflict = errors.New("idempotency key belongs to another chat")
 	ErrRepositoryChatAlreadyExists   = errors.New("chat already exists")
 	ErrRepositoryMessageIDConflict   = errors.New("message id is already in use")
+	ErrRepositoryCreationUnavailable = errors.New("creation agent is not available")
 )
 
 type SubmitRecord struct {

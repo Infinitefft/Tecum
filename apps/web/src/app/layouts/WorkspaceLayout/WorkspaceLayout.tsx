@@ -8,6 +8,7 @@ import { logout } from '@/api/auth';
 import { retryAuthInitialization } from '@/api/client';
 import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
+import creationEntryIcon from '@/assets/icons/creation-entry.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { AuthDialog } from '@/components/AuthDialog/AuthDialog';
 import { ChatHistoryList } from '@/features/chat/components/ChatHistoryList';
@@ -124,6 +125,16 @@ export function WorkspaceLayout() {
                 <RoundedBookIcon />
               </span>
               <span>知识库</span>
+            </NavLink>
+            <NavLink
+              className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}
+              to={routePaths.creation}
+              onClick={closeSidebarOnMobile}
+            >
+              <span className='sidebar-nav-icon' aria-hidden='true'>
+                <img src={creationEntryIcon} width={22} height={22} alt='' />
+              </span>
+              <span>创作</span>
             </NavLink>
           </nav>
 

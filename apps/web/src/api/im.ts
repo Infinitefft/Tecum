@@ -11,6 +11,7 @@ import type { ApiResponse } from '@/types/api';
 
 /** REST 会话列表和标题更新当前返回的原始结构。 */
 interface ThreadResponse {
+  type?: 'creation' | null;
   id: ThreadId;
   title: string;
   created_at: string;
@@ -68,6 +69,7 @@ function toUnixTimestamp(value: string): UnixTimestamp {
 /** 把后端列表 DTO 转换成不包含纯前端状态的 ThreadRecord。 */
 function mapThreadResponse(thread: ThreadResponse): ThreadRecord {
   return {
+    ...(thread.type === undefined || thread.type === null ? {} : { type: thread.type }),
     id: thread.id,
     title: thread.title,
     createdAt: toUnixTimestamp(thread.created_at),

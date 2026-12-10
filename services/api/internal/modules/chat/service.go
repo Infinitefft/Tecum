@@ -81,6 +81,9 @@ func (s *Service) CreateChat(
 	userID uuid.UUID,
 	request CreateChatRequest,
 ) (*ChatResponse, error) {
+	if request.Type != nil && *request.Type != "creation" {
+		return nil, invalidEnvelope("不支持的会话类型")
+	}
 	title := strings.TrimSpace(request.Title)
 	if title == "" {
 		title = defaultChatTitle
@@ -96,6 +99,7 @@ func (s *Service) CreateChat(
 
 	now := s.now()
 	chat := &Chat{
+		Type:      request.Type,
 		ID:        uuid.New(),
 		UserID:    userID,
 		Title:     title,
@@ -317,6 +321,7 @@ func (s *Service) Snapshot(
 
 	return &SnapshotResponse{
 		Thread: SnapshotThread{
+			Type:      chat.Type,
 			ID:        chat.ID.String(),
 			Title:     chat.Title,
 			CreatedAt: chat.CreatedAt.UnixMilli(),
@@ -355,6 +360,8 @@ func (s *Service) Submit(
 
 func (s *Service) mapSubmitError(err error) error {
 	switch {
+	case errors.Is(err, ErrRepositoryCreationUnavailable):
+		return newBusinessError("CREATION_NOT_AVAILABLE", "图片生成即将开放", false, http.StatusServiceUnavailable)
 	case errors.Is(err, ErrRepositoryChatNotFound):
 		return newBusinessError(
 			ErrorChatNotFound,
@@ -422,6 +429,7 @@ func (s *Service) FindRun(
 
 func chatResponse(chat Chat) ChatResponse {
 	return ChatResponse{
+		Type:      chat.Type,
 		ID:        chat.ID.String(),
 		Title:     chat.Title,
 		CreatedAt: chat.CreatedAt,

@@ -325,6 +325,7 @@ export interface ThreadEventEnvelope<TType extends string, TPayload> {
  * 重复表达同一件事；聊天详情页、会话列表等订阅者都消费相同的事实事件。
  */
 export interface ThreadUpdatedPayload {
+  type?: 'creation' | null;
   /** Thread 当前标题。 */
   title: string;
 

@@ -137,6 +137,10 @@ func (r *GormRepository) Submit(
 		if err != nil {
 			return fmt.Errorf("lock chat: %w", err)
 		}
+		// 创作执行链尚未接入，不允许退回普通聊天 Agent。
+		if lockedChat.Type != nil && *lockedChat.Type == "creation" {
+			return ErrRepositoryCreationUnavailable
+		}
 
 		duplicate, err := findSubmitByIdempotency(
 			tx,

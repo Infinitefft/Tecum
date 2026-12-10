@@ -48,6 +48,8 @@ export type {
 
 /** 服务端持久化的 Thread 基础信息。 */
 export interface ThreadRecord {
+  /** 缺省或 null 为普通聊天。 */
+  type?: 'creation' | null;
   /** Thread 的稳定 ID，也是实时事件的路由键。 */
   id: ThreadId;
 

@@ -96,9 +96,10 @@ type ThreadEvent struct {
 }
 
 type ThreadUpdatedPayload struct {
-	Title     string `json:"title"`
-	CreatedAt int64  `json:"createdAt"`
-	UpdatedAt int64  `json:"updatedAt"`
+	Type      *string `json:"type,omitempty"`
+	Title     string  `json:"title"`
+	CreatedAt int64   `json:"createdAt"`
+	UpdatedAt int64   `json:"updatedAt"`
 }
 
 type RunStatusPayload struct {
