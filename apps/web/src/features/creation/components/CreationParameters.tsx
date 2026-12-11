@@ -42,7 +42,7 @@ export function CreationParameters({ value, onChange, disabled }: {
     <Popover.Root open={!disabled && open} onOpenChange={setOpen}>
         <Popover.Trigger asChild>
           <button className='creation-parameter-trigger' type='button' disabled={disabled}
-            aria-label={`画面比例：${value.aspectRatio === 'auto' ? '智能比例' : value.aspectRatio}，分辨率：${value.resolution}`}>
+            aria-label={`画面比例：${value.aspectRatio === 'auto' ? '智能比例' : value.aspectRatio}，分辨率：${value.resolution}，水印：${value.watermark === false ? '关闭' : '开启'}`}>
             <span className='creation-parameter-symbol'>
               {value.aspectRatio === 'auto'
                 ? <img src={smartRatioIcon} width={16} height={16} alt='' />
@@ -51,13 +51,15 @@ export function CreationParameters({ value, onChange, disabled }: {
             <span>{value.aspectRatio === 'auto' ? '智能比例' : value.aspectRatio}</span>
             <span className='creation-parameter-separator' aria-hidden='true'>·</span>
             <span>{value.resolution}</span>
+            <span className='creation-parameter-separator' aria-hidden='true'>·</span>
+            <span>{value.watermark === false ? '无水印' : '有水印'}</span>
             <ChevronDown className='creation-parameter-chevron' aria-hidden='true' />
           </button>
         </Popover.Trigger>
       <Popover.Portal>
         <Popover.Content ref={contentRef} className='creation-parameter-popover'
           side='bottom' align='start' sideOffset={12} collisionPadding={16}
-          aria-label='比例与分辨率' onKeyDown={finishSelection}
+          aria-label='生图参数' onKeyDown={finishSelection}
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             contentRef.current?.querySelector<HTMLInputElement>('input:checked')?.focus();
@@ -93,6 +95,14 @@ export function CreationParameters({ value, onChange, disabled }: {
                 </label>
               ))}
             </div>
+          </section>
+          <section className='creation-parameter-section' aria-labelledby={`${id}-watermark-title`}>
+            <h2 id={`${id}-watermark-title`}>水印</h2>
+            <label className='creation-watermark-option'>
+              <input type='checkbox' checked={value.watermark ?? true} disabled={disabled}
+                onChange={(event) => onChange({ ...value, watermark: event.target.checked })} />
+              添加“AI 生成”水印
+            </label>
           </section>
         </Popover.Content>
       </Popover.Portal>

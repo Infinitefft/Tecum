@@ -36,6 +36,7 @@ export type ModelId = string;
 export interface ImageGenerationOptions {
   aspectRatio: 'auto' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16' | '3:2' | '2:3' | '21:9';
   resolution: '1K' | '1.5K' | '2K';
+  watermark?: boolean;
 }
 
 /** 协议中的时间统一使用 Unix 毫秒时间戳。 */

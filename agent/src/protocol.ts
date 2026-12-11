@@ -11,6 +11,7 @@ const messageInputSchema = z.object({
 export const imageOptionsSchema = z.object({
   aspectRatio: z.enum(['auto', '1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '21:9']),
   resolution: z.enum(['1K', '1.5K', '2K']),
+  watermark: z.boolean().optional(),
 }).strict();
 
 export const runInputSchema = z

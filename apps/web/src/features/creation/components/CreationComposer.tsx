@@ -21,7 +21,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   const ready = useIMStore((state) => !threadId || state.detailLoadStateByThread[threadId]?.status === 'ready');
   const busy = useIMStore((state) => threadId ? selectIsChatBusy(state, threadId) : false);
   const [prompt, setPrompt] = useState('');
-  const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '2K' });
+  const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '2K', watermark: true });
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const locked = useRef(false);

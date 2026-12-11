@@ -99,7 +99,7 @@ export function CreationDetail() {
           return (
             <article className='creation-round' key={message.id}>
               <p className='creation-prompt'>{message.content}</p>
-              {options && <div className='creation-round-options'>{options.aspectRatio === 'auto' ? '智能比例' : options.aspectRatio} · {options.resolution}</div>}
+              {options && <div className='creation-round-options'>{options.aspectRatio === 'auto' ? '智能比例' : options.aspectRatio} · {options.resolution} · {options.watermark === false ? '无水印' : '有水印'}</div>}
               <CreationMessageContent content={result?.content ?? ''} threadId={threadId} isGenerating={generating && !failed && !cancelled} />
               {failed && <p role='alert'>{error?.message || '本次生成失败'}</p>}
               {cancelled && <p>已停止生成</p>}

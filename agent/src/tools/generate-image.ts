@@ -40,6 +40,7 @@ export function createGenerateImageTool(settings: Settings) {
     const response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
       method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
+        watermark: options?.watermark ?? true,
         ...(size ? { size } : {}),
         ...(references.length ? { image: references } : {}) }),
       signal: runtime.signal, redirect: 'error',
