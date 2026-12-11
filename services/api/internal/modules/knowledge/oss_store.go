@@ -34,6 +34,15 @@ type OSSStore struct {
 	client *oss.Client
 }
 
+func (s *OSSStore) SignedURL(ctx context.Context, key string) (string, error) {
+	result, err := s.client.Presign(ctx, &oss.GetObjectRequest{Bucket: oss.Ptr(s.bucket), Key: oss.Ptr(key)},
+		oss.PresignExpiration(time.Now().Add(time.Hour)))
+	if err != nil {
+		return "", err
+	}
+	return result.URL, nil
+}
+
 func NewOSSStore(cfg config.OSSConfig) *OSSStore {
 	client := oss.NewClient(oss.LoadDefaultConfig().WithRegion(cfg.Region).WithEndpoint(cfg.Endpoint).
 		WithCredentialsProvider(credentials.NewStaticCredentialsProvider(cfg.AccessKeyID, cfg.AccessKeySecret)).

@@ -1,0 +1,207 @@
+package chat
+
+import (
+	"crypto/subtle"
+	"encoding/base64"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
+	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
+)
+
+type CreationImage struct {
+	ID               uuid.UUID `gorm:"type:uuid;primaryKey"`
+	ChatID           uuid.UUID
+	RunID            uuid.UUID
+	ImageIndex       int
+	Prompt           string
+	ReferenceIndexes json.RawMessage `gorm:"type:jsonb"`
+	ObjectKey        string
+	MimeType         string
+	CreatedAt        time.Time
+}
+
+func creationImageResult(image CreationImage) gin.H {
+	return gin.H{"imageIndex": image.ImageIndex, "prompt": image.Prompt,
+		"url": fmt.Sprintf("/api/chat/%s/images/%s", image.ChatID, image.ID)}
+}
+
+// 内部读写沿用活动 Run 的短期凭证；浏览器读取沿用账户鉴权。
+func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.RouterGroup, requireAuth gin.HandlerFunc,
+	runs *RunManager, repository *GormRepository, store *knowledge.OSSStore) {
+	authorizeRun := func(c *gin.Context) (Run, bool) {
+		id, err := uuid.Parse(c.Param("id"))
+		if err != nil {
+			c.Status(400)
+			return Run{}, false
+		}
+		token, bearer := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		runs.mu.Lock()
+		active, exists := runs.active[id]
+		runs.mu.Unlock()
+		if !bearer || !exists || subtle.ConstantTimeCompare([]byte(token), []byte(active.historyToken)) != 1 {
+			c.Status(401)
+			return Run{}, false
+		}
+		chat, err := repository.FindChatOwned(c.Request.Context(), active.run.UserID, active.run.ChatID)
+		if err != nil || chat.Type == nil || *chat.Type != "creation" {
+			c.Status(403)
+			return Run{}, false
+		}
+		if store == nil {
+			c.Status(503)
+			return Run{}, false
+		}
+		return active.run, true
+	}
+	engine.GET("/internal/agent/runs/:id/images", func(c *gin.Context) {
+		run, ok := authorizeRun(c)
+		if !ok {
+			return
+		}
+		var images []CreationImage
+		if err := repository.db.WithContext(c.Request.Context()).Where("chat_id = ?", run.ChatID).Order("image_index ASC").Find(&images).Error; err != nil {
+			c.Status(500)
+			return
+		}
+		result := make([]gin.H, 0, len(images))
+		for _, image := range images {
+			url, err := store.SignedURL(c.Request.Context(), image.ObjectKey)
+			if err != nil {
+				c.Status(502)
+				return
+			}
+			item := creationImageResult(image)
+			item["referenceUrl"] = url
+			result = append(result, item)
+		}
+		c.JSON(200, result)
+	})
+	engine.POST("/internal/agent/runs/:id/images", func(c *gin.Context) {
+		run, ok := authorizeRun(c)
+		if !ok {
+			return
+		}
+		var existing CreationImage
+		if err := repository.db.WithContext(c.Request.Context()).Where("run_id = ?", run.ID).First(&existing).Error; err == nil {
+			c.JSON(200, creationImageResult(existing))
+			return
+		} else if err != gorm.ErrRecordNotFound {
+			c.Status(500)
+			return
+		}
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 48<<20)
+		var input struct {
+			ReferenceIndexes []int  `json:"referenceImageIndexes"`
+			Prompt           string `json:"prompt"`
+			Data             string `json:"data"`
+		}
+		if err := c.ShouldBindJSON(&input); err != nil || len(input.Prompt) == 0 || len(input.Prompt) > 32000 {
+			c.Status(400)
+			return
+		}
+		data, err := base64.StdEncoding.DecodeString(input.Data)
+		if err != nil || len(data) == 0 || len(data) > 32<<20 {
+			c.Status(400)
+			return
+		}
+		mime := http.DetectContentType(data)
+		extension := map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[mime]
+		if extension == "" {
+			c.Status(400)
+			return
+		}
+		if len(input.ReferenceIndexes) > 10 {
+			c.Status(400)
+			return
+		}
+		if input.ReferenceIndexes == nil {
+			input.ReferenceIndexes = []int{}
+		}
+		for _, index := range input.ReferenceIndexes {
+			var count int64
+			if index <= 0 {
+				c.Status(400)
+				return
+			}
+			if err := repository.db.WithContext(c.Request.Context()).Model(&CreationImage{}).Where("chat_id = ? AND image_index = ?", run.ChatID, index).Count(&count).Error; err != nil {
+				c.Status(500)
+				return
+			}
+			if count != 1 {
+				c.Status(400)
+				return
+			}
+		}
+		references, err := json.Marshal(input.ReferenceIndexes)
+		if err != nil {
+			c.Status(400)
+			return
+		}
+		image := CreationImage{ID: uuid.New(), ChatID: run.ChatID, RunID: run.ID, Prompt: input.Prompt, ReferenceIndexes: references, MimeType: mime, CreatedAt: time.Now().UTC()}
+		image.ObjectKey = fmt.Sprintf("creation/%s/%s/%s%s", run.UserID, run.ChatID, image.ID, extension)
+		if err := store.Put(c.Request.Context(), image.ObjectKey, mime, data); err != nil {
+			c.Status(502)
+			return
+		}
+		err = repository.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+			var chat Chat
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&chat, "id = ?", run.ChatID).Error; err != nil {
+				return err
+			}
+			if err := tx.Model(&CreationImage{}).Where("chat_id = ?", run.ChatID).Select("COALESCE(MAX(image_index),0) + 1").Scan(&image.ImageIndex).Error; err != nil {
+				return err
+			}
+			return tx.Create(&image).Error
+		})
+		if err != nil {
+			c.Status(500)
+			return
+		}
+		c.JSON(201, creationImageResult(image))
+	})
+	api.GET("/chat/:id/images/:imageID", requireAuth, func(c *gin.Context) {
+		identity, chatID, ok := h.identityAndChatID(c)
+		if !ok {
+			return
+		}
+		if _, err := h.service.RequireChat(c.Request.Context(), identity.UserID, chatID); err != nil {
+			h.writeError(c, err)
+			return
+		}
+		imageID, err := uuid.Parse(c.Param("imageID"))
+		if err != nil {
+			c.Status(400)
+			return
+		}
+		var image CreationImage
+		if err := repository.db.WithContext(c.Request.Context()).Where("id = ? AND chat_id = ?", imageID, chatID).First(&image).Error; err != nil {
+			c.Status(404)
+			return
+		}
+		if store == nil {
+			c.Status(503)
+			return
+		}
+		body, err := store.Get(c.Request.Context(), image.ObjectKey)
+		if err != nil {
+			c.Status(502)
+			return
+		}
+		defer body.Close()
+		c.Header("Content-Type", image.MimeType)
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Cache-Control", "private, no-store")
+		if _, err := io.Copy(c.Writer, body); err != nil {
+			h.logger.Warn("read creation image failed", "image_id", image.ID, "error", err)
+		}
+	})
+}

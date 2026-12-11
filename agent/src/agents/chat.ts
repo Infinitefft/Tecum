@@ -20,6 +20,7 @@ import { captureContextMiddleware, captureContextSchema } from '../memory/captur
 import { createContextCompaction, estimateTokens } from '../memory/compaction.js';
 import { toJsonSchema } from '@langchain/core/utils/json_schema';
 import type { Settings } from '../config.js';
+import type { createGenerateImageTool } from '../tools/generate-image.js';
 
 const MAX_TOOL_CALLS = 30;
 const MAX_MODEL_CALLS = 20;
@@ -53,6 +54,7 @@ type KnowledgeSearchTool = ReturnType<typeof createKnowledgeSearchTool>['tool'];
 
 // 保留捕获回调，身份留在每次调用的运行上下文中，不进入模型消息。
 const agentContextSchema = captureContextSchema.extend({
+  imageService: z.object({ runId: z.string(), historyToken: z.string() }).optional(),
   userId: z.string().optional(),
   originalQuestion: z.string().optional(),
   inputMessageCreatedAt: z.number().optional(),
@@ -62,7 +64,8 @@ export interface CreateChatAgentOptions {
   model: ChatOpenAI;
   // 调用方只传基础 Prompt，工具规则由组装处统一追加。
   prompt: string;
-  tools: readonly (WebSearchTool | WebFetchTool | KnowledgeSearchTool | typeof askUser | typeof getTurnTime)[];
+  tools: readonly (WebSearchTool | WebFetchTool | KnowledgeSearchTool | typeof askUser | typeof getTurnTime | ReturnType<typeof createGenerateImageTool>)[];
+  imageMode?: boolean;
   compaction?: ReturnType<typeof createContextCompaction>['middleware'];
 }
 
@@ -81,17 +84,17 @@ export interface CreateChatAgentOptions {
  */
 export function createChatAgent(options: CreateChatAgentOptions): ChatAgent {
   const tools = [...options.tools];
-  const systemPrompt = buildSystemPrompt(options.prompt,
+  const systemPrompt = options.imageMode ? options.prompt : buildSystemPrompt(options.prompt,
     tools.some((tool) => tool.name === 'knowledge_search'), tools.some((tool) => tool.name === 'ask_user'),
     tools.some((tool) => tool.name === 'get_turn_time'));
   const toolCallLimit = createToolCallLimit({
-    runLimit: MAX_TOOL_CALLS,
+    runLimit: options.imageMode ? 1 : MAX_TOOL_CALLS,
     exitBehavior: 'continue',
   });
-  const modelCallLimit = createModelCallLimit({ runLimit: MAX_MODEL_CALLS, exitBehavior: 'error' });
+  const modelCallLimit = createModelCallLimit({ runLimit: options.imageMode ? 4 : MAX_MODEL_CALLS, exitBehavior: 'error' });
   const toolError = toolErrorMiddleware({
     tools,
-    onError: (_error, request) => request.toolCall.name === 'knowledge_search'
+    onError: (_error, request) => options.imageMode ? '图片生成或保存失败。请如实说明失败，不要重试生图，不要编造图片地址。' : request.toolCall.name === 'knowledge_search'
       ? '知识库检索执行失败，当前无法检索。这不表示资料不存在；该工具没有可改写的查询参数，请如实向用户说明限制。'
       : `工具 ${request.toolCall.name} 执行失败。请调整参数、改用其他信息来源，或如实向用户说明当前限制。`,
   });

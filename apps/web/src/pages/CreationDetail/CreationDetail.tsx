@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
 import { CreationComposer } from '@/features/creation/components/CreationComposer';
+import { CreationMessageContent } from '@/features/creation/components/CreationMessageContent';
 import { synchronizeThread } from '@/service/im';
 import type { MessageState } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
@@ -55,7 +56,9 @@ export function CreationDetail() {
         ) : loadState?.status !== 'ready' ? <p role='status'>正在加载创作记录…</p> : messages.map((message) => (
           <article className='creation-record' key={message.id}>
             <span className='creation-record-role'>{message.role === 'user' ? '你的描述' : '生成结果'}</span>
-            {message.content && <p>{message.content}</p>}
+            {message.content && (message.role === 'assistant'
+              ? <CreationMessageContent content={message.content} threadId={threadId} />
+              : <p>{message.content}</p>)}
             {message.status === 'sending' && <p role='status'>正在发送…</p>}
             {message.status === 'streaming' && <p role='status'>正在生成…</p>}
             {message.status === 'failed' && <p role='alert'>{message.error?.message || '本次生成失败'}</p>}

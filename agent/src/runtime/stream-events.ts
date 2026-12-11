@@ -17,6 +17,7 @@ const STREAM_MODES: Array<'messages' | 'updates'> = [
 ];
 
 const TOOL_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  generate_image: '生成图片',
   web_search: '搜索网页',
   web_fetch: '读取网页',
   knowledge_search: '检索知识库',
@@ -58,6 +59,7 @@ export async function* streamAgentEvents(
         thread_id: input.run_id,
       },
       context: {
+        ...(input.imageService ? { imageService: input.imageService } : {}),
         ...(originalMessage?.role === 'user' ? { originalQuestion: originalMessage.content } : {}),
         ...(input.input_message_created_at === undefined ? {} : { inputMessageCreatedAt: input.input_message_created_at }),
         ...(input.user_id === undefined ? {} : { userId: input.user_id }),

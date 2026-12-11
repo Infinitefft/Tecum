@@ -48,12 +48,13 @@ type modelCatalogResponse struct {
 }
 
 type runRequest struct {
-	RunID          string `json:"run_id"`
-	UserID         string `json:"user_id,omitempty"`
-	ThreadID       string `json:"thread_id"`
-	ModelID        string `json:"model_id"`
-	InputMessageID string `json:"input_message_id"`
-	HistoryToken   string `json:"history_token"`
+	Type           *string `json:"type,omitempty"`
+	RunID          string  `json:"run_id"`
+	UserID         string  `json:"user_id,omitempty"`
+	ThreadID       string  `json:"thread_id"`
+	ModelID        string  `json:"model_id"`
+	InputMessageID string  `json:"input_message_id"`
+	HistoryToken   string  `json:"history_token"`
 }
 
 type streamEnvelope struct {
@@ -175,6 +176,7 @@ func (r *Runner) Run(ctx context.Context, input agent.Input, handle func(agent.E
 	}
 	input.ModelID = modelID
 	body, err := json.Marshal(runRequest{
+		Type:  input.Type,
 		RunID: input.RunID, UserID: input.UserID, ThreadID: input.ThreadID, ModelID: input.ModelID,
 		InputMessageID: input.InputMessageID, HistoryToken: input.HistoryToken,
 	})

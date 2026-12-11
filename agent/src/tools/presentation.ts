@@ -54,6 +54,10 @@ export function projectToolResult(
   }
 
   if (toolName === 'knowledge_search') return projectKnowledgeSearchResult(output);
+  if (toolName === 'generate_image') {
+    const parsed = z.object({ imageIndex: z.number().int().positive(), prompt: z.string(), url: z.string() }).safeParse(output);
+    return parsed.success ? { summary: `已生成图片 ${parsed.data.imageIndex}`, result: parsed.data } : { summary: '图片生成已结束', result: null };
+  }
 
   if (toolName === 'web_search') {
     const parsed = webSearchResultSchema.safeParse(output);

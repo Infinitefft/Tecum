@@ -238,15 +238,8 @@ func (r *CommandRouter) acceptAndStart(
 	// 已经持久化的 Run 仍然要继续执行，用户重连后可通过 Snapshot 恢复。
 	_ = r.publisher.Accepted(connection, command, *record)
 	r.runs.PublishPending(*record, sequences)
-	if record.Chat.Type != nil && *record.Chat.Type == "creation" {
-		// 创建和消息提交已经成功；尚未接入的图片执行明确结束为失败。
-		r.runs.finishWithError(ctx, &record.Run, &record.AssistantMessage, &agent.Failure{
-			Code: "CREATION_NOT_AVAILABLE", Message: "图片生成即将开放", Retryable: false,
-		})
-		return
-	}
 	r.runs.Start(record.Run)
-	if command.Type == CommandThreadStart {
+	if command.Type == CommandThreadStart && record.Chat.Type == nil {
 		r.runs.GenerateTitle(*record)
 	}
 }

@@ -35,6 +35,7 @@ type SubmitRecord struct {
 }
 
 type RunExecution struct {
+	ChatType      *string
 	Run           Run
 	OutputMessage Message
 }

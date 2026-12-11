@@ -11,6 +11,7 @@ const messageInputSchema = z.object({
 export const runInputSchema = z
   .object({
     run_id: z.string().min(1),
+    type: z.literal('creation').optional(),
     // 保留旧调用方兼容；知识库工具仍单独要求可信用户身份。
     user_id: z.string().trim().min(1).optional(),
     thread_id: z.string().min(1),
@@ -24,6 +25,7 @@ export const runInputSchema = z
   });
 
 export type RunInput = z.infer<typeof runInputSchema> & {
+  imageService?: { runId: string; historyToken: string };
   contextMessages?: BaseMessage[];
   resume?: { interactionId: string; answers: z.infer<typeof answerSchema>['answers'] };
 };
@@ -38,6 +40,7 @@ export type ResumeRequest = z.infer<typeof resumeRequestSchema>;
 
 // 平台调用只传本轮身份与历史读取凭证；显式 messages 继续用于独立脚本和 Direct 基线。
 export const historyRunInputSchema = z.object({
+  type: z.literal('creation').optional(),
   run_id: z.string().uuid(),
   user_id: z.string().uuid(),
   thread_id: z.string().uuid(),

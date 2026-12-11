@@ -55,7 +55,12 @@ func (r *GormRepository) LoadRunExecution(
 		return nil, fmt.Errorf("load output message: %w", err)
 	}
 
+	var chat Chat
+	if err := r.db.WithContext(ctx).First(&chat, "id = ?", run.ChatID).Error; err != nil {
+		return nil, err
+	}
 	return &RunExecution{
+		ChatType:      chat.Type,
 		Run:           run,
 		OutputMessage: outputMessage,
 	}, nil

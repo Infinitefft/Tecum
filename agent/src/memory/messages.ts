@@ -78,7 +78,7 @@ function parseStoredContext(value: unknown): StoredMessage[] {
 /** 返回可供 JSON 传输和 JSONB 保存的对象数组，不提前编码成字符串。 */
 export function serializeContext(messages: BaseMessage[]): StoredMessage[] {
   // 动态状态下轮重新加载，避免每次成功快照都累积同一份状态资料。
-  return parseStoredContext(mapChatMessagesToStoredMessages(messages.filter((message) => !isUIStateMessage(message))));
+  return parseStoredContext(mapChatMessagesToStoredMessages(messages.filter((message) => !isUIStateMessage(message) && message.additional_kwargs.tecum_creation_images !== true)));
 }
 
 /** 恢复框架消息对象；数据库 null 应由加载方作为“尚无上下文”处理。 */

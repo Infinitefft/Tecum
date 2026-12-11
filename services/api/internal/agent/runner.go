@@ -24,6 +24,7 @@ type IngestionMonitoring struct {
 
 // Input identifies one run; the Agent fetches history and builds its own context.
 type Input struct {
+	Type           *string
 	RunID          string
 	UserID         string
 	ThreadID       string

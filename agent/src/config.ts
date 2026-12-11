@@ -20,6 +20,22 @@ export interface Settings {
   heartbeatMs: number;
   apiBaseUrl: string;
   rag?: RagConfig;
+  generation?: GenerationConfig;
+}
+
+export type GenerationProvider = 'bytedance' | 'kuaishou' | 'alibaba';
+
+export interface GenerationModelConfig {
+  id: string;
+  provider: GenerationProvider;
+  model: string;
+}
+
+export interface GenerationConfig {
+  // 密钥属于厂商，图片、视频以及同厂商聊天模型共用。
+  providers: Record<GenerationProvider, { apiKey: string }>;
+  image: { defaultModelId: string; models: GenerationModelConfig[] };
+  video: { defaultModelId: string; models: GenerationModelConfig[] };
 }
 
 export interface ModelConfig {
@@ -89,7 +105,8 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
     environ = process.env;
   }
 
-  const models = loadModelCatalog(environ);
+  const generation = loadGenerationConfig(environ);
+  const models = loadModelCatalog(environ, generation.providers.bytedance.apiKey);
   if (models.length === 0) {
     throw new Error('at least one Agent model must be configured');
   }
@@ -114,6 +131,7 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
   }
 
   return {
+    generation,
     // 这里只读取配置，创建入库组件时才校验和连接，避免影响普通聊天。
     rag: {
       rerank: {
@@ -161,14 +179,43 @@ export function toPublicModel(model: ModelConfig) {
   };
 }
 
-function loadModelCatalog(environ: NodeJS.ProcessEnv): ModelConfig[] {
+function loadGenerationConfig(environ: NodeJS.ProcessEnv): GenerationConfig {
+  const providers = {
+    // 旧变量只作迁移兼容；统一配置后优先使用 BYTEDANCE_API_KEY。
+    bytedance: { apiKey: value(environ, 'BYTEDANCE_API_KEY', value(environ, 'DOUBAO_API_KEY')) },
+    kuaishou: { apiKey: value(environ, 'KUAISHOU_API_KEY') },
+    alibaba: { apiKey: value(environ, 'ALIBABA_API_KEY') },
+  };
+  const result: GenerationConfig = {
+    providers,
+    image: { defaultModelId: '', models: [] },
+    video: { defaultModelId: '', models: [] },
+  };
+  const providerIds: GenerationProvider[] = ['bytedance', 'kuaishou', 'alibaba'];
+  for (const kind of ['image', 'video'] as const) {
+    for (const provider of providerIds) {
+      const model = value(environ, `${provider.toUpperCase()}_${kind.toUpperCase()}_MODEL`);
+      if (model) result[kind].models.push({ id: `${provider}-${kind}`, provider, model });
+    }
+    const defaultKey = `DEFAULT_${kind.toUpperCase()}_MODEL_ID`;
+    const defaultId = value(environ, defaultKey, result[kind].models[0]?.id);
+    if (defaultId && !result[kind].models.some((entry) => entry.id === defaultId)) {
+      const availableIds = result[kind].models.map((entry) => entry.id).join(', ') || '(none)';
+      throw new Error(`${defaultKey} must use an internal model ID. Available IDs: ${availableIds}. Set the provider model ID in BYTEDANCE_${kind.toUpperCase()}_MODEL, KUAISHOU_${kind.toUpperCase()}_MODEL or ALIBABA_${kind.toUpperCase()}_MODEL.`);
+    }
+    result[kind].defaultModelId = defaultId;
+  }
+  return result;
+}
+
+function loadModelCatalog(environ: NodeJS.ProcessEnv, bytedanceApiKey: string): ModelConfig[] {
   const models: ModelConfig[] = [];
 
   for (const definition of MODEL_DEFINITIONS) {
     const providerModel = value(environ, `${definition.modelPrefix}_MODEL`);
     if (!providerModel) continue;
 
-    const apiKey = value(environ, `${definition.providerPrefix}_API_KEY`);
+    const apiKey = definition.provider === 'doubao' ? bytedanceApiKey : value(environ, `${definition.providerPrefix}_API_KEY`);
     if (!apiKey) {
       throw new Error(`${definition.id} API key is required`);
     }

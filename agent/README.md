@@ -1,5 +1,40 @@
 # Tecum Agent
 
+## 图片创作接入
+
+`type: "creation"` 的 Run 使用独立 Image Agent，只注册 `generate_image`，普通聊天工具集合保持原样。
+两种 Agent 共用 Runtime、历史恢复、SSE 和上下文保存。Image Agent 当前使用该 Run 的聊天模型进行工具调用，未增加视觉输入。
+
+配置集中在 `generation`：`providers` 保存厂商密钥，`image`、`video` 各自保存模型目录与默认模型。
+同一厂商的模型共用密钥，字节聊天模型也优先读取 `BYTEDANCE_API_KEY`；旧 `DOUBAO_API_KEY` 暂作兼容。
+旧 `SEEDREAM_MODEL`、`SEEDREAM_API_KEY` 不再读取，分别迁移为 `BYTEDANCE_IMAGE_MODEL`、`BYTEDANCE_API_KEY`。
+
+在 `agent/.env` 设置当前使用的字节生图模型，值为账户中已开通的官方模型 ID 或推理接入点：
+
+```dotenv
+BYTEDANCE_API_KEY=<字节厂商密钥，聊天、生图和后续视频共用>
+BYTEDANCE_IMAGE_MODEL=<Seedream 模型 ID 或推理接入点>
+DEFAULT_IMAGE_MODEL_ID=bytedance-image
+```
+
+后续厂商密钥统一使用 `KUAISHOU_API_KEY`、`ALIBABA_API_KEY`。
+图片模型变量是 `BYTEDANCE_IMAGE_MODEL`、`KUAISHOU_IMAGE_MODEL`、`ALIBABA_IMAGE_MODEL`；
+视频模型变量是 `BYTEDANCE_VIDEO_MODEL`、`KUAISHOU_VIDEO_MODEL`、`ALIBABA_VIDEO_MODEL`。
+未配置的模型不进入目录，默认模型未指定时取目录第一项；显式指定的默认模型必须存在。
+默认视频模型通过 `DEFAULT_VIDEO_MODEL_ID` 指定，内部 ID 形式为 `bytedance-video`、`kuaishou-video`、`alibaba-video`。
+
+当前仅实现字节生图调用，其他厂商和视频只有配置结构，不能通过填写变量直接获得生成能力；
+尚未接入的生图厂商会明确返回不支持，不会误调用字节接口。
+比例和分辨率仍使用模型默认值，尚未接入前端参数。
+
+每轮最多调用一次生成工具，官方接口返回 Base64 后交给 Go 保存至 OSS；Go 迁移 15 保存图片编号、描述、参考编号与对象路径。
+图片编号由数据库分配，参考地址按需签名；最终消息使用 `<img>/api/chat/会话ID/images/图片ID</img>`。
+前端创作组件通过已鉴权请求读取图片，不使用 Generative UI 图片节点。
+图片目录每轮重读并放在用户问题前，持久化上下文时排除该动态资料；历史压缩不会删除图片目录。
+
+本次仅做类型和编译检查，未执行模型调用、OSS 上传或端到端验收。待配置模型后验证首次生成、连续改图、旧图引用及失败行为。
+当前未提供作品列表接口；删除会话会级联删除图片数据库记录，OSS 对象清理尚未接入。
+
 Tecum 的 Node.js + TypeScript Agent 模块。当前 HTTP 服务使用 Agent Runtime：
 接收 Go 传入的本轮身份，主动查询原始聊天历史并组装上下文，由模型决定直接回答或调用网页工具，
 通过 SSE 输出项目自己的 `run.*`、`thinking.*`、`content.*`、`tool.*` 事件。

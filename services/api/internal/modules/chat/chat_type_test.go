@@ -72,13 +72,13 @@ func TestPostgresCreationWebSocketTwoRounds(t *testing.T) {
 	payload := json.RawMessage(`{"content":"draw a dog","type":"creation"}`)
 	command := ClientCommand{Type: CommandThreadStart, RequestID: uuid.NewString(), ThreadID: threadID, MessageID: messageID, Payload: payload}
 	first := h.command(command)
-	h.waitTerminal(first, RunStatusFailed)
+	h.waitTerminal(first, RunStatusCompleted)
 	snapshot := h.snapshot(threadID)
 	if snapshot.Thread.Type == nil || *snapshot.Thread.Type != "creation" || len(snapshot.Messages) != 2 {
 		t.Fatalf("creation was not saved: %+v", snapshot)
 	}
-	if snapshot.Runs[0].Error == nil || snapshot.Runs[0].Error.Code != "CREATION_NOT_AVAILABLE" {
-		t.Fatal("missing explicit unavailable result")
+	if snapshot.Runs[0].Error != nil {
+		t.Fatal("fixture agent did not complete")
 	}
 	// 相同业务身份重试只返回原记录；改变会话类型则拒绝。
 	command.RequestID = uuid.NewString()
@@ -96,15 +96,20 @@ func TestPostgresCreationWebSocketTwoRounds(t *testing.T) {
 		t.Fatal("type change was accepted for the same creation")
 	}
 	second := h.submit(CommandMessageSend, threadID, "make it red")
-	h.waitTerminal(second, RunStatusFailed)
+	h.waitTerminal(second, RunStatusCompleted)
 	snapshot = h.snapshot(threadID)
 	if len(snapshot.Messages) != 4 || len(snapshot.Runs) != 2 || snapshot.Thread.Type == nil || *snapshot.Thread.Type != "creation" {
 		t.Fatal("follow-up lost the creation thread")
 	}
-	select {
-	case <-h.requests:
-		t.Fatal("creation reached ordinary chat agent")
-	default:
+	for i := 0; i < 2; i++ {
+		select {
+		case request := <-h.requests:
+			if request.Type == nil || *request.Type != "creation" {
+				t.Fatal("creation type was lost before the agent boundary")
+			}
+		default:
+			t.Fatal("creation did not reach the agent boundary")
+		}
 	}
 }
 

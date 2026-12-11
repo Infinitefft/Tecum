@@ -151,9 +151,12 @@ func New(
 	knowledgeHandler := knowledge.NewHandler(knowledge.NewService(knowledgeRepository), logger)
 	knowledgeHandler.RegisterRoutes(api, authHandler.RequireAccessToken())
 	var fileStore knowledge.FileStore
+	var creationStore *knowledge.OSSStore
 	if cfg.OSS.Enabled() {
-		fileStore = knowledge.NewOSSStore(cfg.OSS)
+		creationStore = knowledge.NewOSSStore(cfg.OSS)
+		fileStore = creationStore
 	}
+	chatHandler.RegisterCreationImageRoutes(engine, api, authHandler.RequireAccessToken(), runManager, chatRepository, creationStore)
 	knowledge.NewFileHandler(knowledge.NewFileService(knowledgeRepository, fileStore, runner), logger).
 		RegisterRoutes(api, authHandler.RequireAccessToken())
 	chatHandler.RegisterRoutes(api, authHandler.RequireAccessToken())

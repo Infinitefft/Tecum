@@ -38,7 +38,7 @@ export function Creation() {
           </div>
 
           <CreationComposer key={sessionVersion} />
-          <p className='creation-availability'>图片生成即将开放</p>
+          <p className='creation-availability'>描述画面开始创作，也可以在会话中继续修改图片。</p>
         </div>
       )}
     </section>

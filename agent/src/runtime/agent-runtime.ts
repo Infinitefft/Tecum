@@ -2,6 +2,7 @@ import type { ChatOpenAI } from '@langchain/openai';
 import { z } from 'zod';
 import { askUser, validateAnswers } from '../tools/ask-user.js';
 import { createChatAgents } from '../agents/chat.js';
+import { createImageAgents } from '../agents/image.js';
 import { createTextTasks } from '../tasks/text.js';
 import { estimateTokens, isContextLimitError } from '../memory/compaction.js';
 import { toPublicModel, type Settings } from '../config.js';
@@ -17,6 +18,7 @@ export function createAgentRuntime(
   const summaryClients = buildModelClients(settings, true);
   const chat = createChatAgents(settings, clients, summaryClients);
   const { agents, compactions, fixedInputTokens } = chat;
+  const imageAgents = createImageAgents(settings, clients, summaryClients);
   // 框架保存执行检查点；这里仅保留跨 SSE 请求的展示累积值和恢复身份。
   const runs = new Map<string, {
     input: RunInput;
@@ -38,7 +40,7 @@ export function createAgentRuntime(
       return;
     }
     runs.delete(runId);
-    const checkpointer = agents.get(saved.input.model_id)?.checkpointer;
+    const checkpointer = (saved.input.type === 'creation' ? imageAgents : agents).get(saved.input.model_id)?.checkpointer;
     if (checkpointer && typeof checkpointer !== 'boolean') await checkpointer.deleteThread(runId);
   }
   return {
@@ -83,7 +85,19 @@ export function createAgentRuntime(
       externalSignal?: AbortSignal,
     ): AsyncGenerator<AgentEvent> {
       const runId = input.run_id;
-      const agent = agents.get(input.model_id);
+      const agent = (input.type === 'creation' ? imageAgents : agents).get(input.model_id);
+      if (input.type === 'creation') {
+        const generation = settings.generation;
+        const model = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
+        if (!generation || !model || !generation.providers[model.provider].apiKey) {
+          yield runFailed(runId, 'IMAGE_MODEL_NOT_CONFIGURED', '请先配置图片生成模型和对应厂商密钥', false);
+          return;
+        }
+        if (model.provider !== 'bytedance') {
+          yield runFailed(runId, 'IMAGE_PROVIDER_NOT_SUPPORTED', '当前尚未接入该厂商的生图接口', false);
+          return;
+        }
+      }
 
       if (!agent) {
         yield runFailed(

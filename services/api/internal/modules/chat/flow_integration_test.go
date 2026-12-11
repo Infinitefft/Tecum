@@ -24,6 +24,7 @@ import (
 )
 
 type integrationAgentRequest struct {
+	Type           *string         `json:"type,omitempty"`
 	RunID          string          `json:"run_id"`
 	UserID         string          `json:"user_id"`
 	ThreadID       string          `json:"thread_id"`
