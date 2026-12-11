@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
+	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
@@ -37,6 +38,30 @@ func creationImageResult(image CreationImage) gin.H {
 // 内部读写沿用活动 Run 的短期凭证；浏览器读取沿用账户鉴权。
 func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.RouterGroup, requireAuth gin.HandlerFunc,
 	runs *RunManager, repository *GormRepository, store *knowledge.OSSStore) {
+	api.GET("/creation/images", requireAuth, func(c *gin.Context) {
+		identity, ok := h.identity(c)
+		if !ok {
+			return
+		}
+		var images []CreationImage
+		if err := repository.db.WithContext(c.Request.Context()).
+			Select("creation_images.*").
+			Joins("JOIN chats ON chats.id = creation_images.chat_id").
+			Where("chats.user_id = ? AND chats.type = ?", identity.UserID, "creation").
+			Order("creation_images.created_at DESC, creation_images.id DESC").Find(&images).Error; err != nil {
+			h.writeError(c, err)
+			return
+		}
+		result := make([]gin.H, 0, len(images))
+		for _, image := range images {
+			result = append(result, gin.H{
+				"id": image.ID, "thread_id": image.ChatID, "image_index": image.ImageIndex,
+				"prompt": image.Prompt, "created_at": image.CreatedAt,
+				"url": fmt.Sprintf("/api/chat/%s/images/%s", image.ChatID, image.ID),
+			})
+		}
+		response.JSON(c, http.StatusOK, result)
+	})
 	authorizeRun := func(c *gin.Context) (Run, bool) {
 		id, err := uuid.Parse(c.Param("id"))
 		if err != nil {

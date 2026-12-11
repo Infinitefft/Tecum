@@ -3,7 +3,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
 
-function CreationImage({ src }: { src: string }) {
+export function CreationImage({ src }: { src: string }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -17,7 +17,7 @@ function CreationImage({ src }: { src: string }) {
     return () => { controller.abort(); if (loadedUrl) URL.revokeObjectURL(loadedUrl); };
   }, [src]);
 
-  if (failed) return <div className='creation-image-placeholder' role='status'>图片暂时无法加载，请重新打开会话。</div>;
+  if (failed) return <div className='creation-image-placeholder' role='status'>图片暂时无法加载，请重新打开页面。</div>;
   if (!objectUrl) return <div className='creation-image-placeholder' role='status'>正在加载图片…</div>;
   return (
     <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片'>

@@ -1,0 +1,12 @@
+.container {
+  position: relative;
+  width: 100%;
+  /* 内容可以用 cqw 按容器宽度缩小，避免原图的固有宽度撑开布局项。 */
+  container-type: inline-size;
+}
+
+.item {
+  position: absolute;
+  width: max-content;
+  max-width: 100%;
+}

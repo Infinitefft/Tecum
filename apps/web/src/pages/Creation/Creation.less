@@ -72,6 +72,26 @@
 
 .creation-brand { object-fit: contain; }
 
+.creation-works {
+  padding: 16px 24px 40px;
+}
+
+.creation-work {
+  min-width: 0;
+  margin: 0;
+
+  .creation-image {
+    cursor: pointer;
+    width: auto;
+    margin: 0;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .creation-image > img { width: auto; height: auto; max-width: min(420px, 100cqw); max-height: 300px; border-radius: 20px; }
+  .creation-image-placeholder { display: grid; width: 240px; max-width: 100%; min-height: 180px; margin: 0; place-items: center; }
+}
+
 .creation-composer {
   padding: 22px;
   border: 1px solid #e6e8e5;
