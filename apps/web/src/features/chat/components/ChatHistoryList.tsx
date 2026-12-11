@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -8,12 +8,11 @@ import { getApiError } from '@/api/errors';
 import { deleteThread, updateThreadTitle } from '@/api/im';
 import { createChatDetailPath, createCreationDetailPath, routePaths } from '@/app/routePaths';
 import deleteIconUrl from '@/assets/icons/chat-delete.svg';
-import chatHistoryIcon from '@/assets/icons/chat-history.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
-import creationHistoryIcon from '@/assets/icons/inspiration-window.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
-import type { ThreadId } from '@/service/im/types';
+import { ChatHistorySkeleton } from '@/components/Skelecton/ChatHistorySkeleton';
+import type { ThreadId, ThreadRecord } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
 
@@ -397,48 +396,60 @@ function getThreadActionError(error: unknown, fallback: string) {
 }
 
 interface HistoryGroupProps extends ChatHistoryListProps {
-  title: string;
-  kind: 'chat' | 'creation' | 'recent';
-  threadIds: ThreadId[];
+  threads: ThreadRecord[];
 }
 
-/** 只保存显隐和展示数量，条目仍读取同一份 Store 数据。 */
-function HistoryGroup({ title, kind, threadIds, onNavigate }: HistoryGroupProps) {
+const historyFilters = { all: '全部', chat: '聊天', creation: '创作' } as const;
+
+/** 筛选只保存在组件中，刷新或切换登录身份后恢复全部；保持 Store 原有时间顺序。 */
+function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
   const contentId = useId();
   const [isOpen, setIsOpen] = useState(true);
-  const [visibleCount, setVisibleCount] = useState(5);
-  const visibleIds = kind === 'recent' ? threadIds : threadIds.slice(0, visibleCount);
-
-  function toggle() {
-    setIsOpen(!isOpen);
-    // 收起即重置；再次打开分类时从五条开始，最近始终显示全部。
-    setVisibleCount(5);
-  }
+  const [filter, setFilter] = useState<keyof typeof historyFilters>('all');
+  const label = historyFilters[filter];
+  const visibleThreads = threads.filter((thread) => filter === 'all' ||
+    (filter === 'chat' ? thread.type === undefined || thread.type === null : thread.type === 'creation'));
 
   return (
-    <section className='history-group' aria-label={title}>
+    <section className='history-group' aria-label='最近'>
       <h2 className='history-group-heading'>
-        <button type='button' onClick={toggle} aria-expanded={isOpen} aria-controls={contentId}>
+        <button className='history-group-toggle' type='button' onClick={() => setIsOpen(!isOpen)} aria-expanded={isOpen} aria-controls={contentId}>
           <ChevronDown className={isOpen ? '' : 'is-collapsed'} size={14} aria-hidden='true' />
-          {kind === 'chat' && <img src={chatHistoryIcon} width={16} height={16} alt='' aria-hidden='true' />}
-          {kind === 'creation' && <img src={creationHistoryIcon} width={16} height={16} alt='' aria-hidden='true' />}
-          <span>{title}</span>
+          <span>最近<span className='history-filter-label'>（{label}）</span></span>
         </button>
+        <DropdownMenu.Root>
+          <DropdownMenu.Trigger asChild>
+            <button className='history-filter-trigger' type='button' aria-label='筛选会话类型'>
+              <SlidersHorizontal size={16} aria-hidden='true' />
+            </button>
+          </DropdownMenu.Trigger>
+          <DropdownMenu.Portal>
+            <DropdownMenu.Content className='history-filter-menu' side='bottom' align='end' sideOffset={6} collisionPadding={12}>
+              <DropdownMenu.RadioGroup className='history-filter-options' aria-label='会话类型' value={filter}
+                onValueChange={(value) => {
+                  if (value === 'all' || value === 'chat' || value === 'creation') setFilter(value);
+                }}>
+                {Object.entries(historyFilters).map(([value, optionLabel]) => (
+                  <DropdownMenu.RadioItem className='history-filter-option' key={value} value={value}>
+                    {optionLabel}
+                  </DropdownMenu.RadioItem>
+                ))}
+              </DropdownMenu.RadioGroup>
+            </DropdownMenu.Content>
+          </DropdownMenu.Portal>
+        </DropdownMenu.Root>
       </h2>
       <div id={contentId} hidden={!isOpen}>
-        <nav className='history-group-items' aria-label={`${title}会话`}>
-          {visibleIds.map((threadId) => <ThreadHistoryItem key={threadId} threadId={threadId} onNavigate={onNavigate} />)}
+        <nav className='history-group-items' aria-label={`最近会话（${label}）`}>
+          {visibleThreads.map((thread) => <ThreadHistoryItem key={thread.id} threadId={thread.id} onNavigate={onNavigate} />)}
         </nav>
-        {threadIds.length === 0 && <p className='conversation-empty'>暂无会话</p>}
-        {kind !== 'recent' && visibleCount < threadIds.length && (
-          <button className='history-show-more' type='button' onClick={() => setVisibleCount(visibleCount + 5)}>展开显示</button>
-        )}
+        {visibleThreads.length === 0 && <p className='conversation-empty'>{filter === 'all' ? '暂无会话' : `暂无${label}会话`}</p>}
       </div>
     </section>
   );
 }
 
-/** 全量数据按类型派生分类，最近保留完整时间顺序。 */
+/** 全量会话只展示一次，按用户临时选择的类型筛选。 */
 export function ChatHistoryList({ onNavigate }: ChatHistoryListProps) {
   const threads = useIMStore((state) => state.threads);
   const loadState = useIMStore((state) => state.threadListLoadState);
@@ -447,18 +458,11 @@ export function ChatHistoryList({ onNavigate }: ChatHistoryListProps) {
   return (
     <div className='history-sections'>
       {threads.length === 0 && loadState.status === 'loading' ? (
-        <p className='conversation-empty'>正在加载会话…</p>
+        <ChatHistorySkeleton />
       ) : threads.length === 0 && loadState.status === 'error' ? (
         <p className='conversation-empty' role='alert'>{loadState.message || '无法加载会话列表'}</p>
       ) : (
-        <>
-          <HistoryGroup key={`chat-${sessionVersion}`} title='聊天' kind='chat'
-            threadIds={threads.filter((thread) => thread.type === undefined || thread.type === null).map((thread) => thread.id)} onNavigate={onNavigate} />
-          <HistoryGroup key={`creation-${sessionVersion}`} title='创作' kind='creation'
-            threadIds={threads.filter((thread) => thread.type === 'creation').map((thread) => thread.id)} onNavigate={onNavigate} />
-          <HistoryGroup key={`recent-${sessionVersion}`} title='最近' kind='recent'
-            threadIds={threads.map((thread) => thread.id)} onNavigate={onNavigate} />
-        </>
+        <HistoryGroup key={sessionVersion} threads={threads} onNavigate={onNavigate} />
       )}
     </div>
   );

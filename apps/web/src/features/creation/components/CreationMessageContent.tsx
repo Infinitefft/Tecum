@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
-import { ImageSkeleton } from '@/components/ImageSkeleton/ImageSkeleton';
+import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 
 export function CreationImage({ src }: { src: string }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);

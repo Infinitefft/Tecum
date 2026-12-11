@@ -129,6 +129,7 @@ export function WorkspaceLayout() {
             <NavLink
               className={({ isActive }) => `sidebar-link ${isActive ? 'is-active' : ''}`}
               to={routePaths.creation}
+              end
               onClick={closeSidebarOnMobile}
             >
               <span className='sidebar-nav-icon' aria-hidden='true'>
