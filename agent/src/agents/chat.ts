@@ -21,6 +21,7 @@ import { createContextCompaction, estimateTokens } from '../memory/compaction.js
 import { toJsonSchema } from '@langchain/core/utils/json_schema';
 import type { Settings } from '../config.js';
 import type { createGenerateImageTool } from '../tools/generate-image.js';
+import { imageOptionsSchema } from '../protocol.js';
 
 const MAX_TOOL_CALLS = 30;
 const MAX_MODEL_CALLS = 20;
@@ -54,6 +55,7 @@ type KnowledgeSearchTool = ReturnType<typeof createKnowledgeSearchTool>['tool'];
 
 // 保留捕获回调，身份留在每次调用的运行上下文中，不进入模型消息。
 const agentContextSchema = captureContextSchema.extend({
+  imageOptions: imageOptionsSchema.optional(),
   imageService: z.object({ runId: z.string(), historyToken: z.string() }).optional(),
   userId: z.string().optional(),
   originalQuestion: z.string().optional(),

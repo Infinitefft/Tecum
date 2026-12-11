@@ -33,6 +33,11 @@ export type RequestId = string;
 /** 后端模型目录中的稳定模型标识。 */
 export type ModelId = string;
 
+export interface ImageGenerationOptions {
+  aspectRatio: 'auto' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16' | '3:2' | '2:3' | '21:9';
+  resolution: '1K' | '1.5K' | '2K';
+}
+
 /** 协议中的时间统一使用 Unix 毫秒时间戳。 */
 export type UnixTimestamp = number;
 
@@ -137,6 +142,7 @@ export interface ThreadStartCommand {
   /** 创建 Thread 和启动 Agent 所需的数据。 */
   payload: {
     type?: 'creation';
+    imageOptions?: ImageGenerationOptions;
     /** 用户输入的正文。 */
     content: string;
 
@@ -164,6 +170,7 @@ export interface MessageSendCommand {
 
   /** 本次消息数据。 */
   payload: {
+    imageOptions?: ImageGenerationOptions;
     /** 用户输入的正文。 */
     content: string;
 
@@ -346,6 +353,7 @@ export type ThreadUpdatedEvent = ThreadEventEnvelope<'thread.updated', ThreadUpd
 
 /** 一次 Run 的权威状态快照。 */
 export interface RunStatusPayload {
+  imageOptions?: ImageGenerationOptions;
   /** Run 当前生命周期状态。 */
   status: RunStatus;
 

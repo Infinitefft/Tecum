@@ -8,10 +8,16 @@ const messageInputSchema = z.object({
   content: z.string(),
 });
 
+export const imageOptionsSchema = z.object({
+  aspectRatio: z.enum(['auto', '1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '21:9']),
+  resolution: z.enum(['1K', '1.5K', '2K']),
+}).strict();
+
 export const runInputSchema = z
   .object({
     run_id: z.string().min(1),
     type: z.literal('creation').optional(),
+    image_options: imageOptionsSchema.optional(),
     // 保留旧调用方兼容；知识库工具仍单独要求可信用户身份。
     user_id: z.string().trim().min(1).optional(),
     thread_id: z.string().min(1),
@@ -40,6 +46,7 @@ export type ResumeRequest = z.infer<typeof resumeRequestSchema>;
 
 // 平台调用只传本轮身份与历史读取凭证；显式 messages 继续用于独立脚本和 Direct 基线。
 export const historyRunInputSchema = z.object({
+  image_options: imageOptionsSchema.optional(),
   type: z.literal('creation').optional(),
   run_id: z.string().uuid(),
   user_id: z.string().uuid(),

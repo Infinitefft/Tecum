@@ -24,14 +24,15 @@ import (
 )
 
 type integrationAgentRequest struct {
-	Type           *string         `json:"type,omitempty"`
-	RunID          string          `json:"run_id"`
-	UserID         string          `json:"user_id"`
-	ThreadID       string          `json:"thread_id"`
-	ModelID        string          `json:"model_id"`
-	InputMessageID string          `json:"input_message_id"`
-	HistoryToken   string          `json:"history_token"`
-	Messages       []agent.Message `json:"-"`
+	ImageOptions   *agent.ImageGenerationOptions `json:"image_options,omitempty"`
+	Type           *string                       `json:"type,omitempty"`
+	RunID          string                        `json:"run_id"`
+	UserID         string                        `json:"user_id"`
+	ThreadID       string                        `json:"thread_id"`
+	ModelID        string                        `json:"model_id"`
+	InputMessageID string                        `json:"input_message_id"`
+	HistoryToken   string                        `json:"history_token"`
+	Messages       []agent.Message               `json:"-"`
 }
 
 type integrationFrame struct {

@@ -98,6 +98,7 @@ export async function buildRunInput(
     }));
   }
   return { ...runInputSchema.parse({
+    ...(request.image_options ? { image_options: request.image_options } : {}),
     ...(request.type ? { type: request.type } : {}),
     run_id: request.run_id, user_id: request.user_id,
     thread_id: request.thread_id, model_id: request.model_id, messages,

@@ -59,6 +59,7 @@ export async function* streamAgentEvents(
         thread_id: input.run_id,
       },
       context: {
+        ...(input.image_options ? { imageOptions: input.image_options } : {}),
         ...(input.imageService ? { imageService: input.imageService } : {}),
         ...(originalMessage?.role === 'user' ? { originalQuestion: originalMessage.content } : {}),
         ...(input.input_message_created_at === undefined ? {} : { inputMessageCreatedAt: input.input_message_created_at }),

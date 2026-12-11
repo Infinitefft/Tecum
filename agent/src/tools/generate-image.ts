@@ -2,6 +2,14 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 
 import type { Settings } from '../config.js';
+import { imageOptionsSchema } from '../protocol.js';
+
+// Seedream 5.5 官方常用尺寸表；明确比例时直接指定像素，不依赖模型改写描述。
+const IMAGE_SIZES = {
+  '1K': { '1:1': '1024x1024', '4:3': '1152x864', '3:4': '864x1152', '16:9': '1424x800', '9:16': '800x1424', '3:2': '1248x832', '2:3': '832x1248', '21:9': '1568x672' },
+  '1.5K': { '1:1': '1536x1536', '4:3': '1792x1344', '3:4': '1344x1792', '16:9': '2048x1152', '9:16': '1152x2048', '3:2': '1872x1248', '2:3': '1248x1872', '21:9': '2352x1008' },
+  '2K': { '1:1': '2048x2048', '4:3': '2368x1776', '3:4': '1776x2368', '16:9': '2816x1584', '9:16': '1584x2816', '3:2': '2496x1664', '2:3': '1664x2496', '21:9': '3136x1344' },
+} as const;
 
 export const imageDirectorySchema = z.array(z.object({
   imageIndex: z.number().int().positive(), prompt: z.string(), url: z.string(), referenceUrl: z.url(),
@@ -15,7 +23,9 @@ export function createGenerateImageTool(settings: Settings) {
     if (config.platform !== 'bytedance' || config.vendor !== 'bytedance') throw new Error('This image generation source is not implemented');
     const apiKey = generation.platforms[config.platform].apiKey;
     if (!apiKey) throw new Error('Image generation provider API key is not configured');
-    const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }) }).parse(runtime.context);
+    const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }), imageOptions: imageOptionsSchema.optional() }).parse(runtime.context);
+    const options = context.imageOptions;
+    const size = options ? (options.aspectRatio === 'auto' ? options.resolution : IMAGE_SIZES[options.resolution][options.aspectRatio]) : undefined;
     const endpoint = new URL(`/internal/agent/runs/${context.imageService.runId}/images`, settings.apiBaseUrl);
     const headers = { Authorization: `Bearer ${context.imageService.historyToken}` };
     const directoryResponse = await fetch(endpoint, { headers, signal: runtime.signal, redirect: 'error' });
@@ -30,6 +40,7 @@ export function createGenerateImageTool(settings: Settings) {
     const response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
       method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
+        ...(size ? { size } : {}),
         ...(references.length ? { image: references } : {}) }),
       signal: runtime.signal, redirect: 'error',
     });

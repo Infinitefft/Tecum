@@ -2,6 +2,7 @@ import type {
   AckFrame,
   ClientCommand,
   HITLAnswer,
+  ImageGenerationOptions,
   InteractionId,
   InteractionRespondCommand,
   MessageId,
@@ -36,6 +37,7 @@ import type {
 
 /** 创建 Thread 并发送首条用户消息所需的数据。 */
 export interface StartThreadInput {
+  imageOptions?: ImageGenerationOptions;
   type?: 'creation';
   /** 用户发送的首条消息正文。 */
   content: string;
@@ -49,6 +51,7 @@ export interface StartThreadInput {
 
 /** 向已经存在的 Thread 发送消息所需的数据。 */
 export interface SendMessageInput {
+  imageOptions?: ImageGenerationOptions;
   /** 目标 Thread。 */
   threadId: ThreadId;
   /** 用户输入的消息正文。 */
@@ -411,6 +414,7 @@ export class IMService {
             },
     };
     if (input.type !== undefined) command.payload.type = input.type;
+    if (input.imageOptions !== undefined) command.payload.imageOptions = input.imageOptions;
     return this.dispatchCommand(command);
   }
 
@@ -434,6 +438,7 @@ export class IMService {
               modelId: input.modelId,
             },
     };
+    if (input.imageOptions !== undefined) command.payload.imageOptions = input.imageOptions;
     return this.dispatchCommand(command);
   }
 

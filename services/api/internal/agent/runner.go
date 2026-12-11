@@ -24,6 +24,7 @@ type IngestionMonitoring struct {
 
 // Input identifies one run; the Agent fetches history and builds its own context.
 type Input struct {
+	ImageOptions   *ImageGenerationOptions
 	Type           *string
 	RunID          string
 	UserID         string
@@ -31,6 +32,11 @@ type Input struct {
 	ModelID        string
 	InputMessageID string
 	HistoryToken   string
+}
+
+type ImageGenerationOptions struct {
+	AspectRatio string `json:"aspectRatio"`
+	Resolution  string `json:"resolution"`
 }
 
 // ModelInfo is the public, credential-free model catalog entry.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/Infinitefft/Eterion/services/api/internal/agent"
 	"github.com/google/uuid"
 )
 
@@ -109,12 +110,13 @@ type UIBlockState struct {
 
 // Run 描述一次从用户消息到 assistant 消息的完整 Agent 执行。
 type Run struct {
-	ID              uuid.UUID `gorm:"type:uuid;primaryKey"`
-	ChatID          uuid.UUID `gorm:"type:uuid;index"`
-	UserID          uuid.UUID `gorm:"type:uuid;index"`
-	ModelID         string    `gorm:"column:model_id"`
-	InputMessageID  uuid.UUID `gorm:"type:uuid"`
-	OutputMessageID uuid.UUID `gorm:"type:uuid"`
+	ImageOptions    *ImageGenerationOptions `gorm:"serializer:json;type:jsonb"`
+	ID              uuid.UUID               `gorm:"type:uuid;primaryKey"`
+	ChatID          uuid.UUID               `gorm:"type:uuid;index"`
+	UserID          uuid.UUID               `gorm:"type:uuid;index"`
+	ModelID         string                  `gorm:"column:model_id"`
+	InputMessageID  uuid.UUID               `gorm:"type:uuid"`
+	OutputMessageID uuid.UUID               `gorm:"type:uuid"`
 	Status          RunStatus
 	IdempotencyKey  string
 	// LastSeq is retained for databases created by older migrations. New IM
@@ -131,6 +133,8 @@ type Run struct {
 	// StepIDs is transient live-run state; tool steps are not persisted yet.
 	StepIDs []string `gorm:"-"`
 }
+
+type ImageGenerationOptions = agent.ImageGenerationOptions
 
 func (Run) TableName() string {
 	return "runs"

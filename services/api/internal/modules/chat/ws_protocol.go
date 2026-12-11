@@ -43,9 +43,10 @@ type ClientCommand struct {
 }
 
 type MessageCommandPayload struct {
-	Type    *string `json:"type,omitempty"`
-	Content string  `json:"content"`
-	ModelID *string `json:"modelId,omitempty"`
+	ImageOptions *ImageGenerationOptions `json:"imageOptions,omitempty"`
+	Type         *string                 `json:"type,omitempty"`
+	Content      string                  `json:"content"`
+	ModelID      *string                 `json:"modelId,omitempty"`
 }
 
 type UIStateUpdatePayload struct {
@@ -104,14 +105,15 @@ type ThreadUpdatedPayload struct {
 }
 
 type RunStatusPayload struct {
-	Status          RunStatus      `json:"status"`
-	ModelID         string         `json:"modelId"`
-	InputMessageID  string         `json:"inputMessageId"`
-	OutputMessageID string         `json:"outputMessageId"`
-	CreatedAt       int64          `json:"createdAt"`
-	StartedAt       *int64         `json:"startedAt"`
-	CompletedAt     *int64         `json:"completedAt"`
-	Error           *ProtocolError `json:"error"`
+	ImageOptions    *ImageGenerationOptions `json:"imageOptions,omitempty"`
+	Status          RunStatus               `json:"status"`
+	ModelID         string                  `json:"modelId"`
+	InputMessageID  string                  `json:"inputMessageId"`
+	OutputMessageID string                  `json:"outputMessageId"`
+	CreatedAt       int64                   `json:"createdAt"`
+	StartedAt       *int64                  `json:"startedAt"`
+	CompletedAt     *int64                  `json:"completedAt"`
+	Error           *ProtocolError          `json:"error"`
 }
 
 type ThinkingDeltaPayload struct {

@@ -16,14 +16,15 @@ import (
 )
 
 var (
-	ErrRepositoryChatNotFound        = errors.New("chat not found")
-	ErrRepositoryMessageNotFound     = errors.New("message not found")
-	ErrRepositoryRunNotFound         = errors.New("run not found")
-	ErrRepositoryRunActive           = errors.New("chat already has an active run")
-	ErrRepositoryInvalidRunState     = errors.New("invalid run state")
-	ErrRepositoryIdempotencyConflict = errors.New("idempotency key belongs to another chat")
-	ErrRepositoryChatAlreadyExists   = errors.New("chat already exists")
-	ErrRepositoryMessageIDConflict   = errors.New("message id is already in use")
+	ErrRepositoryImageOptionsNotAllowed = errors.New("image options require a creation thread")
+	ErrRepositoryChatNotFound           = errors.New("chat not found")
+	ErrRepositoryMessageNotFound        = errors.New("message not found")
+	ErrRepositoryRunNotFound            = errors.New("run not found")
+	ErrRepositoryRunActive              = errors.New("chat already has an active run")
+	ErrRepositoryInvalidRunState        = errors.New("invalid run state")
+	ErrRepositoryIdempotencyConflict    = errors.New("idempotency key belongs to another chat")
+	ErrRepositoryChatAlreadyExists      = errors.New("chat already exists")
+	ErrRepositoryMessageIDConflict      = errors.New("message id is already in use")
 )
 
 type SubmitRecord struct {
@@ -89,6 +90,7 @@ type Repository interface {
 		format TextFormat,
 		now time.Time,
 		chatType *string,
+		imageOptions *ImageGenerationOptions,
 	) (*SubmitRecord, error)
 	Submit(
 		ctx context.Context,
@@ -100,6 +102,7 @@ type Repository interface {
 		content string,
 		format TextFormat,
 		now time.Time,
+		imageOptions *ImageGenerationOptions,
 	) (*SubmitRecord, error)
 	FindRunOwned(
 		ctx context.Context,

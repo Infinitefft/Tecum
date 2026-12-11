@@ -49,16 +49,17 @@ type SnapshotMessage struct {
 }
 
 type SnapshotRun struct {
-	ID              string         `json:"id"`
-	ThreadID        string         `json:"threadId"`
-	ModelID         string         `json:"modelId"`
-	InputMessageID  string         `json:"inputMessageId"`
-	OutputMessageID string         `json:"outputMessageId"`
-	Status          RunStatus      `json:"status"`
-	CreatedAt       int64          `json:"createdAt"`
-	StartedAt       *int64         `json:"startedAt"`
-	CompletedAt     *int64         `json:"completedAt"`
-	Error           *ProtocolError `json:"error"`
+	ImageOptions    *ImageGenerationOptions `json:"imageOptions,omitempty"`
+	ID              string                  `json:"id"`
+	ThreadID        string                  `json:"threadId"`
+	ModelID         string                  `json:"modelId"`
+	InputMessageID  string                  `json:"inputMessageId"`
+	OutputMessageID string                  `json:"outputMessageId"`
+	Status          RunStatus               `json:"status"`
+	CreatedAt       int64                   `json:"createdAt"`
+	StartedAt       *int64                  `json:"startedAt"`
+	CompletedAt     *int64                  `json:"completedAt"`
+	Error           *ProtocolError          `json:"error"`
 }
 
 type SnapshotThinkingBlock struct {

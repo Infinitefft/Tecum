@@ -24,6 +24,7 @@ func (r *GormRepository) StartChat(
 	format TextFormat,
 	now time.Time,
 	chatType *string,
+	imageOptions *ImageGenerationOptions,
 ) (*SubmitRecord, error) {
 	var result *SubmitRecord
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -33,7 +34,7 @@ func (r *GormRepository) StartChat(
 		}
 		if duplicate != nil {
 			// 默认标题会被异步生成或用户重命名替换，不能作为原始提交身份的一部分。
-			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) || !sameChatType(duplicate.Chat.Type, chatType) ||
+			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format, imageOptions) || !sameChatType(duplicate.Chat.Type, chatType) ||
 				(title != firstRunes(content, 30) && duplicate.Chat.Title != title) {
 				return ErrRepositoryIdempotencyConflict
 			}
@@ -73,6 +74,7 @@ func (r *GormRepository) StartChat(
 			content,
 			format,
 			now,
+			imageOptions,
 		)
 		if err != nil {
 			return err
@@ -91,7 +93,7 @@ func (r *GormRepository) StartChat(
 				return nil, lookupErr
 			}
 			if duplicate != nil &&
-				sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) &&
+				sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format, imageOptions) &&
 				sameChatType(duplicate.Chat.Type, chatType) &&
 				(title == firstRunes(content, 30) || duplicate.Chat.Title == title) {
 				duplicate.Duplicate = true
@@ -121,6 +123,7 @@ func (r *GormRepository) Submit(
 	content string,
 	format TextFormat,
 	now time.Time,
+	imageOptions *ImageGenerationOptions,
 ) (*SubmitRecord, error) {
 	var result *SubmitRecord
 
@@ -140,6 +143,9 @@ func (r *GormRepository) Submit(
 		if err != nil {
 			return fmt.Errorf("lock chat: %w", err)
 		}
+		if imageOptions != nil && (lockedChat.Type == nil || *lockedChat.Type != "creation") {
+			return ErrRepositoryImageOptionsNotAllowed
+		}
 
 		duplicate, err := findSubmitByIdempotency(
 			tx,
@@ -150,7 +156,7 @@ func (r *GormRepository) Submit(
 			return err
 		}
 		if duplicate != nil {
-			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) {
+			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format, imageOptions) {
 				return ErrRepositoryIdempotencyConflict
 			}
 			duplicate.Duplicate = true
@@ -185,6 +191,7 @@ func (r *GormRepository) Submit(
 			content,
 			format,
 			now,
+			imageOptions,
 		)
 		if err != nil {
 			return err
@@ -252,6 +259,7 @@ func createRunRecord(
 	content string,
 	format TextFormat,
 	now time.Time,
+	imageOptions *ImageGenerationOptions,
 ) (*SubmitRecord, error) {
 	runID := uuid.New()
 	userMessage := Message{
@@ -288,6 +296,7 @@ func createRunRecord(
 	}
 
 	run := Run{
+		ImageOptions:    imageOptions,
 		ID:              runID,
 		ChatID:          chat.ID,
 		UserID:          chat.UserID,
@@ -340,16 +349,24 @@ func sameSubmitIntent(
 	modelID string,
 	content string,
 	format TextFormat,
+	imageOptions *ImageGenerationOptions,
 ) bool {
 	return record.Run.ChatID == chatID &&
 		record.UserMessage.ID == messageID &&
 		record.Run.ModelID == modelID &&
 		record.UserMessage.Content == content &&
-		record.UserMessage.ContentFormat == format
+		record.UserMessage.ContentFormat == format && sameImageOptions(record.Run.ImageOptions, imageOptions)
 }
 
 // nil 表示普通聊天，创建重试必须保持原来的会话类型。
 func sameChatType(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
+}
+
+func sameImageOptions(a, b *ImageGenerationOptions) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
 	}

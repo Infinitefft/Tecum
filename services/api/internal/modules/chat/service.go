@@ -36,7 +36,14 @@ func (s *Service) StartChat(
 	content string,
 	format TextFormat,
 	chatType *string,
+	imageOptions *ImageGenerationOptions,
 ) (*SubmitRecord, error) {
+	if err := validateImageOptions(imageOptions); err != nil {
+		return nil, err
+	}
+	if imageOptions != nil && chatType == nil {
+		return nil, invalidEnvelope("普通聊天不能携带生图参数")
+	}
 	if chatType != nil && *chatType != "creation" {
 		return nil, invalidEnvelope("不支持的会话类型")
 	}
@@ -68,6 +75,7 @@ func (s *Service) StartChat(
 		format,
 		s.now(),
 		chatType,
+		imageOptions,
 	)
 	return record, s.mapSubmitError(err)
 }
@@ -348,7 +356,11 @@ func (s *Service) Submit(
 	modelID string,
 	content string,
 	format TextFormat,
+	imageOptions *ImageGenerationOptions,
 ) (*SubmitRecord, error) {
+	if err := validateImageOptions(imageOptions); err != nil {
+		return nil, err
+	}
 	record, err := s.repository.Submit(
 		ctx,
 		userID,
@@ -359,12 +371,15 @@ func (s *Service) Submit(
 		content,
 		format,
 		s.now(),
+		imageOptions,
 	)
 	return record, s.mapSubmitError(err)
 }
 
 func (s *Service) mapSubmitError(err error) error {
 	switch {
+	case errors.Is(err, ErrRepositoryImageOptionsNotAllowed):
+		return invalidEnvelope("普通聊天不能携带生图参数")
 	case errors.Is(err, ErrRepositoryChatNotFound):
 		return newBusinessError(
 			ErrorChatNotFound,
@@ -446,4 +461,21 @@ func firstRunes(value string, limit int) string {
 		return value
 	}
 	return string(runes[:limit])
+}
+
+func validateImageOptions(options *ImageGenerationOptions) error {
+	if options == nil {
+		return nil
+	}
+	switch options.AspectRatio {
+	case "auto", "1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3", "21:9":
+	default:
+		return invalidEnvelope("不支持的图片比例")
+	}
+	switch options.Resolution {
+	case "1K", "1.5K", "2K":
+	default:
+		return invalidEnvelope("不支持的图片分辨率")
+	}
+	return nil
 }

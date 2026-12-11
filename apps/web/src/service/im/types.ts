@@ -4,6 +4,7 @@ import type { UIState } from '@/features/generative-ui/types/ui-block';
 import type {
   HITLAnswer,
   HITLQuestion,
+  ImageGenerationOptions,
   InteractionId,
   JsonValue,
   MessageCompletionStatus,
@@ -125,6 +126,7 @@ export interface MessageState {
 
 /** 一次 Agent 执行在前端保存的权威状态。 */
 export interface RunState {
+  imageOptions?: ImageGenerationOptions;
   /** Run 的稳定 ID。 */
   id: RunId;
 

@@ -19,7 +19,8 @@ func protocolRunError(run Run) *ProtocolError {
 
 func runStatusPayload(run Run) RunStatusPayload {
 	return RunStatusPayload{
-		Status: run.Status, ModelID: run.ModelID,
+		ImageOptions: run.ImageOptions,
+		Status:       run.Status, ModelID: run.ModelID,
 		InputMessageID: run.InputMessageID.String(), OutputMessageID: run.OutputMessageID.String(),
 		CreatedAt: run.CreatedAt.UnixMilli(), StartedAt: timeMillisPointer(run.StartedAt),
 		CompletedAt: timeMillisPointer(run.CompletedAt), Error: protocolRunError(run),
@@ -46,7 +47,8 @@ func snapshotMessage(message Message, messageError *ProtocolError) SnapshotMessa
 
 func snapshotRun(run Run) SnapshotRun {
 	return SnapshotRun{
-		ID: run.ID.String(), ThreadID: run.ChatID.String(), ModelID: run.ModelID,
+		ImageOptions: run.ImageOptions,
+		ID:           run.ID.String(), ThreadID: run.ChatID.String(), ModelID: run.ModelID,
 		InputMessageID: run.InputMessageID.String(), OutputMessageID: run.OutputMessageID.String(),
 		Status: run.Status, CreatedAt: run.CreatedAt.UnixMilli(),
 		StartedAt: timeMillisPointer(run.StartedAt), CompletedAt: timeMillisPointer(run.CompletedAt),

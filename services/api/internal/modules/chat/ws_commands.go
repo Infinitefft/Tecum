@@ -141,6 +141,7 @@ func (r *CommandRouter) handleStart(ctx context.Context, connection *Connection,
 		ctx, userID, threadID, messageID, messageID.String(), modelID, nil,
 		strings.TrimSpace(payload.Content), TextFormatPlainText,
 		payload.Type,
+		payload.ImageOptions,
 	)
 	if err != nil {
 		r.rejectError(connection, command, err)
@@ -168,6 +169,7 @@ func (r *CommandRouter) handleSend(ctx context.Context, connection *Connection, 
 	record, err := r.service.Submit(
 		ctx, userID, threadID, messageID, messageID.String(), modelID,
 		strings.TrimSpace(payload.Content), TextFormatPlainText,
+		payload.ImageOptions,
 	)
 	if err != nil {
 		r.rejectError(connection, command, err)

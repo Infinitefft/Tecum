@@ -17,7 +17,7 @@ func TestPostgresContentAndSequenceCommitTogether(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	messageID := uuid.New()
-	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "Content", "question", TextFormatPlainText, now, nil)
+	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "Content", "question", TextFormatPlainText, now, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +121,7 @@ func TestPostgresUIStateSaveAndSnapshot(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	inputID := uuid.New()
-	record, err := repository.StartChat(ctx, userID, uuid.New(), inputID, inputID.String(), "test-model", "UI state", "question", TextFormatPlainText, now, nil)
+	record, err := repository.StartChat(ctx, userID, uuid.New(), inputID, inputID.String(), "test-model", "UI state", "question", TextFormatPlainText, now, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

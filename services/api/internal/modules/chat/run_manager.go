@@ -156,8 +156,9 @@ func (m *RunManager) execute(ctx context.Context, initialRun Run, historyToken s
 	output := &execution.OutputMessage
 
 	input := agent.Input{
-		Type:  execution.ChatType,
-		RunID: run.ID.String(), ThreadID: run.ChatID.String(), ModelID: run.ModelID,
+		ImageOptions: run.ImageOptions,
+		Type:         execution.ChatType,
+		RunID:        run.ID.String(), ThreadID: run.ChatID.String(), ModelID: run.ModelID,
 		UserID:         run.UserID.String(),
 		InputMessageID: run.InputMessageID.String(), HistoryToken: historyToken,
 	}
