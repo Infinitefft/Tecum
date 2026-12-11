@@ -11,12 +11,12 @@ export function ChatHistorySkeleton() {
       <div aria-hidden='true'>
         <div className={styles.heading}>
           <Skeleton width={92} height={16} borderRadius={5} inline
-            baseColor='#eef0ed' highlightColor='#f8faf7' />
+            baseColor='#e4e4e4' highlightColor='#f5f5f5' duration={1.4} />
         </div>
         {rowWidths.map((width) => (
           <div className={styles.row} key={width}>
             <Skeleton width={width} height={14} borderRadius={5} inline containerClassName={styles.line}
-              baseColor='#eef0ed' highlightColor='#f8faf7' />
+              baseColor='#e4e4e4' highlightColor='#f5f5f5' duration={1.4} />
           </div>
         ))}
       </div>

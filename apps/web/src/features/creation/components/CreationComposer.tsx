@@ -1,13 +1,17 @@
-import { ArrowUp, Image } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { createCreationDetailPath } from '@/app/routePaths';
+import imageGenerationIcon from '@/assets/icons/image-generation.svg';
 import { selectIsChatBusy } from '@/features/chat/model/chatSelectors';
 import { getIMService } from '@/service/im';
 import type { ImageGenerationOptions } from '@/service/im/protocol';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
+
+import './CreationComposer.less';
+import { CreationParameters } from './CreationParameters';
 
 export function CreationComposer({ threadId, initialOptions }: { threadId?: string; initialOptions?: ImageGenerationOptions }) {
   const navigate = useNavigate();
@@ -85,7 +89,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   return (
     <form className='creation-composer' onSubmit={(event) => { void submit(event); }}>
       <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
-      <textarea id='creation-prompt' value={prompt} rows={4} disabled={sending}
+      <textarea id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'
         aria-describedby={error ? 'creation-submit-error' : undefined}
         onChange={(event) => { setPrompt(event.target.value); setError(null); }}
@@ -97,26 +101,14 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
         }} />
       <div className='creation-composer-toolbar'>
         <div className='creation-parameters'>
-          <span className='creation-mode'><Image size={17} aria-hidden='true' />图片生成</span>
-          <button className='creation-parameter' type='button' disabled>Seedream</button>
-          <label className='creation-ratio'>
-            <span className='sr-only'>图片比例</span>
-            <select value={imageOptions.aspectRatio} disabled={sending || busy}
-              onChange={(event) => setImageOptions({ ...imageOptions, aspectRatio: event.target.value as ImageGenerationOptions['aspectRatio'] })}>
-              <option value='auto'>智能比例</option>
-              {['1:1', '4:3', '3:4', '16:9', '9:16', '3:2', '2:3', '21:9'].map((ratio) => <option key={ratio} value={ratio}>{ratio}</option>)}
-            </select>
-          </label>
-          <label className='creation-ratio'>
-            <span className='sr-only'>图片分辨率</span>
-            <select value={imageOptions.resolution} disabled={sending || busy}
-              onChange={(event) => setImageOptions({ ...imageOptions, resolution: event.target.value as ImageGenerationOptions['resolution'] })}>
-              {['1K', '1.5K', '2K'].map((resolution) => <option key={resolution} value={resolution}>{resolution}</option>)}
-            </select>
-          </label>
+          <span className='creation-mode'><img src={imageGenerationIcon} width={17} height={17} alt='' aria-hidden='true' />图片生成</span>
+          <span className='creation-model' aria-label='当前模型 Seedream'>Seedream</span>
+          <div className='creation-parameter-controls'>
+            <CreationParameters value={imageOptions} onChange={setImageOptions} disabled={sending || busy} />
+          </div>
         </div>
         <button className='creation-send' type='submit' disabled={!canSubmit} aria-label='发送创作描述'>
-          <ArrowUp size={21} aria-hidden='true' />
+          <ArrowUp size={21} strokeWidth={1.8} aria-hidden='true' />
         </button>
       </div>
       {error && <p id='creation-submit-error' className='creation-notice' role='alert'>{error}</p>}

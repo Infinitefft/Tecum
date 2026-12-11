@@ -36,9 +36,10 @@ export function CreationImage({ src }: { src: string }) {
 }
 
 /** 只解析完整标记，不把模型内容当作 HTML；媒体请求严格限制在本会话。 */
-export function CreationMessageContent({ content, threadId }: { content: string; threadId: string }) {
+export function CreationMessageContent({ content, threadId, isGenerating = false }: { content: string; threadId: string; isGenerating?: boolean }) {
   const parts: ReactNode[] = [];
   let cursor = 0;
+  let hasImage = false;
   for (const match of content.matchAll(/<img>\s*([^<>]+?)\s*<\/img>/g)) {
     const offset = match.index;
     if (offset > cursor) parts.push(<p key={`text-${cursor}`}>{content.slice(cursor, offset)}</p>);
@@ -46,6 +47,7 @@ export function CreationMessageContent({ content, threadId }: { content: string;
     const prefix = `/api/chat/${threadId}/images/`;
     // 不允许模型指定外部地址，避免带认证信息的请求流向第三方。
     if (src.startsWith(prefix) && /^[0-9a-f-]{36}$/i.test(src.slice(prefix.length))) {
+      hasImage = true;
       parts.push(<CreationImage key={src} src={src} />);
     } else {
       parts.push(<p key={`invalid-${offset}`}>图片引用无效</p>);
@@ -56,5 +58,7 @@ export function CreationMessageContent({ content, threadId }: { content: string;
   // 流式输出尚未闭合的图片标记，等后续内容到达再展示。
   const visibleTail = tail.includes('<img>') ? tail.slice(0, tail.indexOf('<img>')) : tail;
   if (visibleTail) parts.push(<p key={`text-${cursor}`}>{visibleTail}</p>);
+  // 图片标记尚未返回时占位；标记完整后，由 CreationImage 接管加载骨架屏。
+  if (isGenerating && !hasImage) parts.push(<ImageSkeleton key='generating' className='creation-image-loading' />);
   return <Fragment>{parts}</Fragment>;
 }

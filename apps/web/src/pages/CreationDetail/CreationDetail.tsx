@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
+import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 import { CreationComposer } from '@/features/creation/components/CreationComposer';
 import { CreationMessageContent } from '@/features/creation/components/CreationMessageContent';
 import { synchronizeThread } from '@/service/im';
@@ -23,7 +24,9 @@ export function CreationDetail() {
   const messages = useIMStore((state) => state.detailsByThread[threadId]?.messages ?? EMPTY_MESSAGES);
   const runs = useIMStore((state) => state.detailsByThread[threadId]?.runs ?? EMPTY_RUNS);
   const loadState = useIMStore((state) => state.detailLoadStateByThread[threadId]);
-  const bottom = useRef<HTMLDivElement>(null);
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const followsBottomRef = useRef(true);
 
   useEffect(() => {
     if (!user || !initialized) return;
@@ -41,7 +44,30 @@ export function CreationDetail() {
     if (user && loadState?.status === 'ready') useIMStore.getState().markThreadRead(threadId);
   }, [threadId, user, loadState?.status, messages]);
 
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'end' }); }, [messages]);
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current;
+    const content = contentRef.current;
+    if (!viewport || !content || !user || loadState?.status !== 'ready') return;
+
+    // 缓存切换和异步快照都在首次绘制前到底部；只操作记录视口，避免带动整个页面。
+    followsBottomRef.current = true;
+    viewport.scrollTop = viewport.scrollHeight;
+    let frame: number | null = null;
+    const observer = new ResizeObserver(() => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        // 图片从骨架屏切换后会改变内容高度，用户仍在底部时继续跟随。
+        if (followsBottomRef.current) viewport.scrollTop = viewport.scrollHeight;
+      });
+    });
+    observer.observe(viewport);
+    observer.observe(content);
+    return () => {
+      observer.disconnect();
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [threadId, sessionVersion, user, loadState?.status]);
 
   if (loadState?.status === 'ready' && thread && thread.type !== 'creation') {
     return <Navigate to={createChatDetailPath(threadId)} replace />;
@@ -50,28 +76,37 @@ export function CreationDetail() {
   return (
     <section className='creation-page creation-detail' aria-label='创作会话'>
       <header className='creation-header'><h1>{thread?.title || '创作会话'}</h1></header>
-      <div className='creation-records' role='log' aria-label='创作记录'>
+      <div className='creation-records' ref={viewportRef} role='log' aria-label='创作记录'
+        onScroll={(event) => {
+          const viewport = event.currentTarget;
+          followsBottomRef.current = viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 96;
+        }}>
+        <div ref={contentRef}>
         {!user ? <p>请先登录以查看创作会话。</p> : loadState?.status === 'error' ? (
           <div role='alert'><p>{loadState.message}</p>
             <button type='button' onClick={() => { void synchronizeThread(threadId); }}>重试加载</button>
           </div>
-        ) : loadState?.status !== 'ready' ? <p role='status'>正在加载创作记录…</p> : messages.map((message) => {
-          const options = runs.find((run) => run.inputMessageId === message.id)?.imageOptions;
+        ) : loadState?.status !== 'ready' ? <ImageSkeleton className='creation-image-loading' /> : messages.filter((message) => message.role === 'user').map((message) => {
+          // 按 Run 的消息身份配对，不依赖两条消息在数组中恰好相邻。
+          const run = runs.find((item) => item.inputMessageId === message.id);
+          const result = run && messages.find((item) => item.id === run.outputMessageId);
+          const options = run?.imageOptions;
+          const generating = message.status === 'sending' || ['pending', 'running', 'waiting_user'].includes(run?.status ?? '');
+          const statuses = [message.status, run?.status, result?.status];
+          const failed = statuses.includes('failed');
+          const cancelled = statuses.includes('cancelled');
+          const error = message.error ?? run?.error ?? result?.error;
           return (
-            <article className='creation-record' key={message.id}>
-              <span className='creation-record-role'>{message.role === 'user' ? '你的描述' : '生成结果'}</span>
-              {options && <span className='creation-record-role'> · {options.aspectRatio === 'auto' ? '智能比例' : options.aspectRatio} · {options.resolution}</span>}
-              {message.content && (message.role === 'assistant'
-                ? <CreationMessageContent content={message.content} threadId={threadId} />
-                : <p>{message.content}</p>)}
-              {message.status === 'sending' && <p role='status'>正在发送…</p>}
-              {message.status === 'streaming' && <p role='status'>正在生成…</p>}
-              {message.status === 'failed' && <p role='alert'>{message.error?.message || '本次生成失败'}</p>}
-              {message.status === 'cancelled' && <p>已停止生成</p>}
+            <article className='creation-round' key={message.id}>
+              <p className='creation-prompt'>{message.content}</p>
+              {options && <div className='creation-round-options'>{options.aspectRatio === 'auto' ? '智能比例' : options.aspectRatio} · {options.resolution}</div>}
+              <CreationMessageContent content={result?.content ?? ''} threadId={threadId} isGenerating={generating && !failed && !cancelled} />
+              {failed && <p role='alert'>{error?.message || '本次生成失败'}</p>}
+              {cancelled && <p>已停止生成</p>}
             </article>
           );
         })}
-        <div ref={bottom} />
+        </div>
       </div>
       <div className='creation-detail-dock'>
         {loadState?.status === 'ready' && <CreationComposer key={`${sessionVersion}-${threadId}`} threadId={threadId} initialOptions={runs.at(-1)?.imageOptions} />}

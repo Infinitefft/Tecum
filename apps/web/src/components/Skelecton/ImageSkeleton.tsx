@@ -16,7 +16,7 @@ export function ImageSkeleton({ width = 240, height = 180, borderRadius = 20, cl
     <div className={`${styles.root} ${className}`} style={{ width, height, borderRadius }}
       role='status' aria-label='正在加载图片' aria-busy='true'>
       <Skeleton width='100%' height='100%' borderRadius={0} inline
-        baseColor='#eef0ed' highlightColor='#f8faf7' containerClassName={styles.fill} />
+        baseColor='#e4e4e4' highlightColor='#f5f5f5' duration={1.4} containerClassName={styles.fill} />
     </div>
   );
 }
