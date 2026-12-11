@@ -5,8 +5,10 @@
 `type: "creation"` 的 Run 使用独立 Image Agent，只注册 `generate_image`，普通聊天工具集合保持原样。
 两种 Agent 共用 Runtime、历史恢复、SSE 和上下文保存。Image Agent 当前使用该 Run 的聊天模型进行工具调用，未增加视觉输入。
 
-配置集中在 `generation`：`providers` 保存厂商密钥，`image`、`video` 各自保存模型目录与默认模型。
-同一厂商的模型共用密钥，字节聊天模型也优先读取 `BYTEDANCE_API_KEY`；旧 `DOUBAO_API_KEY` 暂作兼容。
+配置集中在 `generation`：`platforms` 保存实际接入平台的密钥，`image`、`video` 各自保存模型目录与默认模型。
+模型条目用 `platform` 和 `vendor` 区分接入平台与模型厂商，例如腾讯云可灵是 `platform: tencent`、`vendor: kuaishou`。
+同一平台的模型共用平台密钥；例如通过腾讯云调用可灵时使用腾讯云密钥，而不是快手直连密钥。
+字节聊天模型也优先读取 `BYTEDANCE_API_KEY`；旧 `DOUBAO_API_KEY` 暂作兼容。
 旧 `SEEDREAM_MODEL`、`SEEDREAM_API_KEY` 不再读取，分别迁移为 `BYTEDANCE_IMAGE_MODEL`、`BYTEDANCE_API_KEY`。
 
 在 `agent/.env` 设置当前使用的字节生图模型，值为账户中已开通的官方模型 ID 或推理接入点：
@@ -17,11 +19,24 @@ BYTEDANCE_IMAGE_MODEL=<Seedream 模型 ID 或推理接入点>
 DEFAULT_IMAGE_MODEL_ID=bytedance-image
 ```
 
-后续厂商密钥统一使用 `KUAISHOU_API_KEY`、`ALIBABA_API_KEY`。
-图片模型变量是 `BYTEDANCE_IMAGE_MODEL`、`KUAISHOU_IMAGE_MODEL`、`ALIBABA_IMAGE_MODEL`；
-视频模型变量是 `BYTEDANCE_VIDEO_MODEL`、`KUAISHOU_VIDEO_MODEL`、`ALIBABA_VIDEO_MODEL`。
+后续平台密钥使用 `TENCENT_API_KEY`、`ALIBABA_API_KEY`。
+图片模型变量是 `BYTEDANCE_IMAGE_MODEL`、`TENCENT_KUAISHOU_IMAGE_MODEL`、`ALIBABA_IMAGE_MODEL`；
+视频模型变量是 `BYTEDANCE_VIDEO_MODEL`、`TENCENT_KUAISHOU_VIDEO_MODEL`、`ALIBABA_VIDEO_MODEL`。
 未配置的模型不进入目录，默认模型未指定时取目录第一项；显式指定的默认模型必须存在。
-默认视频模型通过 `DEFAULT_VIDEO_MODEL_ID` 指定，内部 ID 形式为 `bytedance-video`、`kuaishou-video`、`alibaba-video`。
+默认视频模型通过 `DEFAULT_VIDEO_MODEL_ID` 指定，内部 ID 形式为 `bytedance-video`、`tencent-kuaishou-video`、`alibaba-video`。
+
+腾讯云预留变量如下，暂未使用的值保持为空：
+
+```dotenv
+TENCENT_API_KEY=
+TENCENT_KUAISHOU_IMAGE_MODEL=
+TENCENT_KUAISHOU_VIDEO_MODEL=
+```
+
+`TENCENT_KUAISHOU_*_MODEL` 填写腾讯云平台要求的可灵模型 ID，内部默认图片 ID 是 `tencent-kuaishou-image`，视频 ID 是 `tencent-kuaishou-video`。
+旧 `KUAISHOU_*`、`TENCENT_IMAGE_MODEL`、`TENCENT_VIDEO_MODEL` 配置不再读取。
+今后腾讯云上的其他模型厂商按 `TENCENT_<厂商>_<IMAGE或VIDEO>_MODEL` 命名，并在配置来源表中增加对应条目；同一平台继续共用 `TENCENT_API_KEY`。
+后续可灵接入参考 [腾讯云 TokenHub 可灵调用指南](https://cloud.tencent.com/document/product/1823/135742)，使用 TokenHub API Key；目前尚未实现该接口。
 
 当前仅实现字节生图调用，其他厂商和视频只有配置结构，不能通过填写变量直接获得生成能力；
 尚未接入的生图厂商会明确返回不支持，不会误调用字节接口。

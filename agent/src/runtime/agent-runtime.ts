@@ -89,11 +89,11 @@ export function createAgentRuntime(
       if (input.type === 'creation') {
         const generation = settings.generation;
         const model = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
-        if (!generation || !model || !generation.providers[model.provider].apiKey) {
+        if (!generation || !model || !generation.platforms[model.platform].apiKey) {
           yield runFailed(runId, 'IMAGE_MODEL_NOT_CONFIGURED', '请先配置图片生成模型和对应厂商密钥', false);
           return;
         }
-        if (model.provider !== 'bytedance') {
+        if (model.platform !== 'bytedance' || model.vendor !== 'bytedance') {
           yield runFailed(runId, 'IMAGE_PROVIDER_NOT_SUPPORTED', '当前尚未接入该厂商的生图接口', false);
           return;
         }

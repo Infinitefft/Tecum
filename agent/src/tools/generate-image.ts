@@ -12,8 +12,8 @@ export function createGenerateImageTool(settings: Settings) {
     const generation = settings.generation;
     const config = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
     if (!generation || !config) throw new Error('Image generation model is not configured');
-    if (config.provider !== 'bytedance') throw new Error('This image generation provider is not implemented');
-    const apiKey = generation.providers[config.provider].apiKey;
+    if (config.platform !== 'bytedance' || config.vendor !== 'bytedance') throw new Error('This image generation source is not implemented');
+    const apiKey = generation.platforms[config.platform].apiKey;
     if (!apiKey) throw new Error('Image generation provider API key is not configured');
     const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }) }).parse(runtime.context);
     const endpoint = new URL(`/internal/agent/runs/${context.imageService.runId}/images`, settings.apiBaseUrl);

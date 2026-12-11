@@ -23,17 +23,19 @@ export interface Settings {
   generation?: GenerationConfig;
 }
 
-export type GenerationProvider = 'bytedance' | 'kuaishou' | 'alibaba';
+export type GenerationPlatform = 'bytedance' | 'tencent' | 'alibaba';
+export type GenerationVendor = 'bytedance' | 'kuaishou' | 'alibaba';
 
 export interface GenerationModelConfig {
   id: string;
-  provider: GenerationProvider;
+  platform: GenerationPlatform;
+  vendor: GenerationVendor;
   model: string;
 }
 
 export interface GenerationConfig {
-  // 密钥属于厂商，图片、视频以及同厂商聊天模型共用。
-  providers: Record<GenerationProvider, { apiKey: string }>;
+  // 凭据按接入平台归属，例如腾讯云上的可灵使用腾讯云密钥。
+  platforms: Record<GenerationPlatform, { apiKey: string }>;
   image: { defaultModelId: string; models: GenerationModelConfig[] };
   video: { defaultModelId: string; models: GenerationModelConfig[] };
 }
@@ -106,7 +108,7 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
   }
 
   const generation = loadGenerationConfig(environ);
-  const models = loadModelCatalog(environ, generation.providers.bytedance.apiKey);
+  const models = loadModelCatalog(environ, generation.platforms.bytedance.apiKey);
   if (models.length === 0) {
     throw new Error('at least one Agent model must be configured');
   }
@@ -180,28 +182,36 @@ export function toPublicModel(model: ModelConfig) {
 }
 
 function loadGenerationConfig(environ: NodeJS.ProcessEnv): GenerationConfig {
-  const providers = {
+  const platforms = {
     // 旧变量只作迁移兼容；统一配置后优先使用 BYTEDANCE_API_KEY。
     bytedance: { apiKey: value(environ, 'BYTEDANCE_API_KEY', value(environ, 'DOUBAO_API_KEY')) },
-    kuaishou: { apiKey: value(environ, 'KUAISHOU_API_KEY') },
+    tencent: { apiKey: value(environ, 'TENCENT_API_KEY') },
     alibaba: { apiKey: value(environ, 'ALIBABA_API_KEY') },
   };
   const result: GenerationConfig = {
-    providers,
+    platforms,
     image: { defaultModelId: '', models: [] },
     video: { defaultModelId: '', models: [] },
   };
-  const providerIds: GenerationProvider[] = ['bytedance', 'kuaishou', 'alibaba'];
+  const sources: { platform: GenerationPlatform; vendor: GenerationVendor; prefix: string }[] = [
+    { platform: 'bytedance', vendor: 'bytedance', prefix: 'BYTEDANCE' },
+    { platform: 'tencent', vendor: 'kuaishou', prefix: 'TENCENT_KUAISHOU' },
+    { platform: 'alibaba', vendor: 'alibaba', prefix: 'ALIBABA' },
+  ];
   for (const kind of ['image', 'video'] as const) {
-    for (const provider of providerIds) {
-      const model = value(environ, `${provider.toUpperCase()}_${kind.toUpperCase()}_MODEL`);
-      if (model) result[kind].models.push({ id: `${provider}-${kind}`, provider, model });
+    for (const source of sources) {
+      const model = value(environ, `${source.prefix}_${kind.toUpperCase()}_MODEL`);
+      if (model) result[kind].models.push({
+        id: `${source.prefix.toLowerCase().replaceAll('_', '-')}-${kind}`,
+        platform: source.platform, vendor: source.vendor, model,
+      });
     }
     const defaultKey = `DEFAULT_${kind.toUpperCase()}_MODEL_ID`;
     const defaultId = value(environ, defaultKey, result[kind].models[0]?.id);
     if (defaultId && !result[kind].models.some((entry) => entry.id === defaultId)) {
       const availableIds = result[kind].models.map((entry) => entry.id).join(', ') || '(none)';
-      throw new Error(`${defaultKey} must use an internal model ID. Available IDs: ${availableIds}. Set the provider model ID in BYTEDANCE_${kind.toUpperCase()}_MODEL, KUAISHOU_${kind.toUpperCase()}_MODEL or ALIBABA_${kind.toUpperCase()}_MODEL.`);
+      const modelKeys = sources.map((source) => `${source.prefix}_${kind.toUpperCase()}_MODEL`).join(', ');
+      throw new Error(`${defaultKey} must use an internal model ID. Available IDs: ${availableIds}. Set the platform model ID in: ${modelKeys}.`);
     }
     result[kind].defaultModelId = defaultId;
   }
