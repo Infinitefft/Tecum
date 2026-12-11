@@ -140,6 +140,7 @@ func (r *CommandRouter) handleStart(ctx context.Context, connection *Connection,
 	record, err := r.service.StartChat(
 		ctx, userID, threadID, messageID, messageID.String(), modelID, nil,
 		strings.TrimSpace(payload.Content), TextFormatPlainText,
+		payload.Type,
 	)
 	if err != nil {
 		r.rejectError(connection, command, err)
@@ -189,6 +190,9 @@ func (r *CommandRouter) validateMessageCommand(
 	if err := decodeStrictJSON(command.Payload, &payload); err != nil {
 		return payload, uuid.Nil, "", invalidEnvelope("消息 payload 不合法")
 	}
+	if payload.Type != nil && (command.Type != CommandThreadStart || *payload.Type != "creation") {
+		return payload, uuid.Nil, "", invalidEnvelope("会话类型仅允许在 thread.start 中指定为 creation")
+	}
 	payload.Content = strings.TrimSpace(payload.Content)
 	if payload.Content == "" || utf8.RuneCountInString(payload.Content) > maxUserMessageRunes {
 		return payload, uuid.Nil, "", invalidEnvelope("消息不能为空且不能超过 32768 个字符")
@@ -234,6 +238,13 @@ func (r *CommandRouter) acceptAndStart(
 	// 已经持久化的 Run 仍然要继续执行，用户重连后可通过 Snapshot 恢复。
 	_ = r.publisher.Accepted(connection, command, *record)
 	r.runs.PublishPending(*record, sequences)
+	if record.Chat.Type != nil && *record.Chat.Type == "creation" {
+		// 创建和消息提交已经成功；尚未接入的图片执行明确结束为失败。
+		r.runs.finishWithError(ctx, &record.Run, &record.AssistantMessage, &agent.Failure{
+			Code: "CREATION_NOT_AVAILABLE", Message: "图片生成即将开放", Retryable: false,
+		})
+		return
+	}
 	r.runs.Start(record.Run)
 	if command.Type == CommandThreadStart {
 		r.runs.GenerateTitle(*record)

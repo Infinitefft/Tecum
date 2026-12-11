@@ -136,6 +136,7 @@ export interface ThreadStartCommand {
 
   /** 创建 Thread 和启动 Agent 所需的数据。 */
   payload: {
+    type?: 'creation';
     /** 用户输入的正文。 */
     content: string;
 

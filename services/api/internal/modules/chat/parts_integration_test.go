@@ -22,7 +22,7 @@ func TestPostgresMessagePartsStorage(t *testing.T) {
 	now := time.Now().UTC()
 	messageID := uuid.New()
 	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID,
-		messageID.String(), "test-model", "Parts", "legacy question", TextFormatPlainText, now)
+		messageID.String(), "test-model", "Parts", "legacy question", TextFormatPlainText, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

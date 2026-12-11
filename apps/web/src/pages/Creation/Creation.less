@@ -158,7 +158,27 @@
   background: #e4e8e5;
   color: #a2aaa5;
   cursor: not-allowed;
+
+  &:not(:disabled) { background: #46695f; color: #fff; cursor: pointer; }
 }
+
+.creation-notice { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+.creation-detail .creation-header h1 { margin: 0; font-size: 16px; font-weight: 500; }
+.creation-records {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px max(24px, calc((100% - 900px) / 2));
+}
+.creation-record {
+  margin-bottom: 22px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  p { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
+}
+.creation-record-role { color: var(--muted); font-size: 12px; }
+.creation-detail-dock { flex-shrink: 0; width: min(960px, calc(100% - 32px)); margin: 12px auto 20px; }
 
 .creation-availability {
   margin: 14px 0 0;

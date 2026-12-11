@@ -36,6 +36,7 @@ import type {
 
 /** 创建 Thread 并发送首条用户消息所需的数据。 */
 export interface StartThreadInput {
+  type?: 'creation';
   /** 用户发送的首条消息正文。 */
   content: string;
   /** 不传时由服务端选择默认模型。 */
@@ -409,6 +410,7 @@ export class IMService {
               modelId: input.modelId,
             },
     };
+    if (input.type !== undefined) command.payload.type = input.type;
     return this.dispatchCommand(command);
   }
 

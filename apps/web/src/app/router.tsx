@@ -5,6 +5,7 @@ import { routePaths } from '@/app/routePaths';
 import { Chat } from '@/pages/Chat/Chat';
 import { ChatDetail } from '@/pages/ChatDetail/ChatDetail';
 import { Creation } from '@/pages/Creation/Creation';
+import { CreationDetail } from '@/pages/CreationDetail/CreationDetail';
 import { NotFound } from '@/pages/NotFound/NotFound';
 import { Repository } from '@/pages/Repository/Repository';
 
@@ -35,7 +36,7 @@ export const router = createBrowserRouter([
       },
       {
         path: routePaths.creationDetail,
-        element: <Creation />,
+        element: <CreationDetail />,
       },
     ],
   },

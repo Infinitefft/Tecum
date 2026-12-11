@@ -35,7 +35,11 @@ func (s *Service) StartChat(
 	title *string,
 	content string,
 	format TextFormat,
+	chatType *string,
 ) (*SubmitRecord, error) {
+	if chatType != nil && *chatType != "creation" {
+		return nil, invalidEnvelope("不支持的会话类型")
+	}
 	normalizedTitle := ""
 	if title != nil {
 		normalizedTitle = strings.TrimSpace(*title)
@@ -63,6 +67,7 @@ func (s *Service) StartChat(
 		content,
 		format,
 		s.now(),
+		chatType,
 	)
 	return record, s.mapSubmitError(err)
 }
@@ -360,8 +365,6 @@ func (s *Service) Submit(
 
 func (s *Service) mapSubmitError(err error) error {
 	switch {
-	case errors.Is(err, ErrRepositoryCreationUnavailable):
-		return newBusinessError("CREATION_NOT_AVAILABLE", "图片生成即将开放", false, http.StatusServiceUnavailable)
 	case errors.Is(err, ErrRepositoryChatNotFound):
 		return newBusinessError(
 			ErrorChatNotFound,

@@ -526,3 +526,26 @@ describe('thread snapshot synchronization', () => {
     expect(useIMStore.getState()).toBe(before);
   });
 });
+
+
+it('adds creation type only to thread.start and keeps ordinary commands unchanged', async () => {
+  const service = getIMService();
+  for (const input of [{ content: 'ordinary' }, { content: 'creation', type: 'creation' as const }]) {
+    const dispatch = service.startThread(input);
+    expect(dispatch.command.payload).toEqual(input);
+    transport.listener?.({ type: 'message.received', data: JSON.stringify({
+      type: 'ack', ok: true, requestId: dispatch.command.requestId, timestamp: 1,
+      commandType: 'thread.start', threadId: dispatch.command.threadId,
+      runId: 'run', inputMessageId: dispatch.command.messageId, outputMessageId: 'answer',
+    }) });
+    expect((await dispatch.ack).ok).toBe(true);
+  }
+  const followUp = service.sendMessage({ threadId: 'creation-thread', content: 'edit the image' });
+  expect(followUp.command.payload).toEqual({ content: 'edit the image' });
+  transport.listener?.({ type: 'message.received', data: JSON.stringify({
+    type: 'ack', ok: true, requestId: followUp.command.requestId, timestamp: 2,
+    commandType: 'message.send', threadId: 'creation-thread', runId: 'run-2',
+    inputMessageId: followUp.command.messageId, outputMessageId: 'answer-2',
+  }) });
+  expect((await followUp.ack).ok).toBe(true);
+});

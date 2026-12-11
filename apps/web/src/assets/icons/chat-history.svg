@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" role="img" aria-labelledby="chat-history-title">
+  <title id="chat-history-title">聊天</title>
+  <path d="M12.5 3h5C20.3 3 22 4.7 22 7.2v2c0 2.2-1.1 3.7-3 4.2l.6 2.3-3.2-1.9h-3.9C9.7 13.8 8 12.1 8 9.4V7.2C8 4.7 9.7 3 12.5 3Z" fill="#fff" />
+  <path d="M6.8 7.5h5.4c3 0 4.8 1.8 4.8 4.6v2c0 2.8-1.8 4.5-4.8 4.5H7.4l-3.8 2 .7-3C2.8 16.9 2 15.6 2 13.8v-1.7c0-2.8 1.8-4.6 4.8-4.6Z" fill="#fff" />
+  <path d="M6 11.5h6M6 14.5h4" />
+</svg>

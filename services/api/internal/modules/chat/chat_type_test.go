@@ -2,6 +2,7 @@ package chat
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -62,13 +63,66 @@ func TestChatTypePersistsAcrossListSnapshotAndRename(t *testing.T) {
 				t.Fatal("creation type was lost")
 			}
 		}
-		if chatType != nil {
-			messageID := uuid.New()
-			_, err = service.Submit(ctx, userID, id, messageID, messageID.String(), "test-model", "hello", TextFormatPlainText)
-			var businessError *BusinessError
-			if !errors.As(err, &businessError) || businessError.Code != "CREATION_NOT_AVAILABLE" {
-				t.Fatalf("creation was allowed into the ordinary chat path: %v", err)
-			}
+	}
+}
+
+func TestPostgresCreationWebSocketTwoRounds(t *testing.T) {
+	h := newIntegrationChat(t)
+	threadID, messageID := uuid.NewString(), uuid.NewString()
+	payload := json.RawMessage(`{"content":"draw a dog","type":"creation"}`)
+	command := ClientCommand{Type: CommandThreadStart, RequestID: uuid.NewString(), ThreadID: threadID, MessageID: messageID, Payload: payload}
+	first := h.command(command)
+	h.waitTerminal(first, RunStatusFailed)
+	snapshot := h.snapshot(threadID)
+	if snapshot.Thread.Type == nil || *snapshot.Thread.Type != "creation" || len(snapshot.Messages) != 2 {
+		t.Fatalf("creation was not saved: %+v", snapshot)
+	}
+	if snapshot.Runs[0].Error == nil || snapshot.Runs[0].Error.Code != "CREATION_NOT_AVAILABLE" {
+		t.Fatal("missing explicit unavailable result")
+	}
+	// 相同业务身份重试只返回原记录；改变会话类型则拒绝。
+	command.RequestID = uuid.NewString()
+	retry := h.command(command)
+	if retry.RunID != first.RunID {
+		t.Fatal("retry created a second run")
+	}
+	command.RequestID = uuid.NewString()
+	command.Payload = json.RawMessage(`{"content":"draw a dog"}`)
+	if err := h.socket.WriteJSON(command); err != nil {
+		t.Fatal(err)
+	}
+	rejected := h.readUntil(func(frame integrationFrame) bool { return frame.Type == "ack" && frame.RequestID == command.RequestID })
+	if rejected.OK {
+		t.Fatal("type change was accepted for the same creation")
+	}
+	second := h.submit(CommandMessageSend, threadID, "make it red")
+	h.waitTerminal(second, RunStatusFailed)
+	snapshot = h.snapshot(threadID)
+	if len(snapshot.Messages) != 4 || len(snapshot.Runs) != 2 || snapshot.Thread.Type == nil || *snapshot.Thread.Type != "creation" {
+		t.Fatal("follow-up lost the creation thread")
+	}
+	select {
+	case <-h.requests:
+		t.Fatal("creation reached ordinary chat agent")
+	default:
+	}
+}
+
+func TestWebSocketTypeValidation(t *testing.T) {
+	router := &CommandRouter{}
+	for _, sample := range []struct {
+		command CommandType
+		payload string
+		valid   bool
+	}{
+		{CommandThreadStart, `{"content":"hello"}`, true},
+		{CommandThreadStart, `{"content":"hello","type":"creation"}`, true},
+		{CommandThreadStart, `{"content":"hello","type":"video"}`, false},
+		{CommandMessageSend, `{"content":"hello","type":"creation"}`, false},
+	} {
+		_, _, _, err := router.validateMessageCommand(ClientCommand{Type: sample.command, MessageID: uuid.NewString(), Payload: json.RawMessage(sample.payload)})
+		if (err == nil) != sample.valid {
+			t.Fatalf("unexpected validation for %s: %v", sample.payload, err)
 		}
 	}
 }

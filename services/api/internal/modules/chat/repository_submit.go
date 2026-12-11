@@ -23,6 +23,7 @@ func (r *GormRepository) StartChat(
 	content string,
 	format TextFormat,
 	now time.Time,
+	chatType *string,
 ) (*SubmitRecord, error) {
 	var result *SubmitRecord
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
@@ -32,7 +33,7 @@ func (r *GormRepository) StartChat(
 		}
 		if duplicate != nil {
 			// 默认标题会被异步生成或用户重命名替换，不能作为原始提交身份的一部分。
-			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) ||
+			if !sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) || !sameChatType(duplicate.Chat.Type, chatType) ||
 				(title != firstRunes(content, 30) && duplicate.Chat.Title != title) {
 				return ErrRepositoryIdempotencyConflict
 			}
@@ -52,6 +53,7 @@ func (r *GormRepository) StartChat(
 		}
 
 		chat := Chat{
+			Type:      chatType,
 			ID:        chatID,
 			UserID:    userID,
 			Title:     title,
@@ -90,6 +92,7 @@ func (r *GormRepository) StartChat(
 			}
 			if duplicate != nil &&
 				sameSubmitIntent(duplicate, chatID, messageID, modelID, content, format) &&
+				sameChatType(duplicate.Chat.Type, chatType) &&
 				(title == firstRunes(content, 30) || duplicate.Chat.Title == title) {
 				duplicate.Duplicate = true
 				return duplicate, nil
@@ -136,10 +139,6 @@ func (r *GormRepository) Submit(
 		}
 		if err != nil {
 			return fmt.Errorf("lock chat: %w", err)
-		}
-		// 创作执行链尚未接入，不允许退回普通聊天 Agent。
-		if lockedChat.Type != nil && *lockedChat.Type == "creation" {
-			return ErrRepositoryCreationUnavailable
 		}
 
 		duplicate, err := findSubmitByIdempotency(
@@ -347,4 +346,12 @@ func sameSubmitIntent(
 		record.Run.ModelID == modelID &&
 		record.UserMessage.Content == content &&
 		record.UserMessage.ContentFormat == format
+}
+
+// nil 表示普通聊天，创建重试必须保持原来的会话类型。
+func sameChatType(a, b *string) bool {
+	if a == nil || b == nil {
+		return a == nil && b == nil
+	}
+	return *a == *b
 }

@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, MessageCircle, Palette } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,9 @@ import { getApiError } from '@/api/errors';
 import { deleteThread, updateThreadTitle } from '@/api/im';
 import { createChatDetailPath, createCreationDetailPath, routePaths } from '@/app/routePaths';
 import deleteIconUrl from '@/assets/icons/chat-delete.svg';
+import chatHistoryIcon from '@/assets/icons/chat-history.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
+import creationHistoryIcon from '@/assets/icons/inspiration-window.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import type { ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
@@ -478,8 +480,8 @@ function HistoryGroup({ title, kind, threadIds, onNavigate }: HistoryGroupProps)
       <h2 className='history-group-heading'>
         <button type='button' onClick={toggle} aria-expanded={isOpen} aria-controls={contentId}>
           <ChevronDown className={isOpen ? '' : 'is-collapsed'} size={14} aria-hidden='true' />
-          {kind === 'chat' && <MessageCircle size={16} aria-hidden='true' />}
-          {kind === 'creation' && <Palette size={16} aria-hidden='true' />}
+          {kind === 'chat' && <img src={chatHistoryIcon} width={16} height={16} alt='' aria-hidden='true' />}
+          {kind === 'creation' && <img src={creationHistoryIcon} width={16} height={16} alt='' aria-hidden='true' />}
           <span>{title}</span>
         </button>
       </h2>

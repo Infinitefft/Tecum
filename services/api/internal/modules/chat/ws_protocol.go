@@ -43,6 +43,7 @@ type ClientCommand struct {
 }
 
 type MessageCommandPayload struct {
+	Type    *string `json:"type,omitempty"`
 	Content string  `json:"content"`
 	ModelID *string `json:"modelId,omitempty"`
 }

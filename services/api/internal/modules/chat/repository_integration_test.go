@@ -99,7 +99,7 @@ func TestPostgresSnapshotUsesOneCommittedView(t *testing.T) {
 	now := time.Now().UTC()
 	messageID := uuid.New()
 	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID,
-		messageID.String(), "test-model", "Snapshot", "question", TextFormatPlainText, now)
+		messageID.String(), "test-model", "Snapshot", "question", TextFormatPlainText, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestPostgresInteractionPreservesPositionOnResume(t *testing.T) {
 	ctx := context.Background()
 	now := time.Now().UTC()
 	messageID := uuid.New()
-	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "HITL", "question", TextFormatPlainText, now)
+	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "HITL", "question", TextFormatPlainText, now, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +247,7 @@ func TestPostgresEndRunClosesThinking(t *testing.T) {
 		t.Run(string(status), func(t *testing.T) {
 			now := time.Now().UTC()
 			messageID := uuid.New()
-			record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "Thinking", "question", TextFormatPlainText, now)
+			record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(), "test-model", "Thinking", "question", TextFormatPlainText, now, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

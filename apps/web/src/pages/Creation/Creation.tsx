@@ -1,17 +1,17 @@
-import { ArrowUp, ChevronDown, Image, Images, SlidersHorizontal } from 'lucide-react';
-import { useState } from 'react';
+import { Images } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
+import { CreationComposer } from '@/features/creation/components/CreationComposer';
+import { useAuthStore } from '@/store/auth-store';
 
 import './Creation.less';
 
 export function Creation() {
   const [searchParams] = useSearchParams();
   const isWorks = searchParams.get('view') === 'works';
-  const [prompt, setPrompt] = useState('');
-  const [ratio, setRatio] = useState('auto');
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   return (
     <section className='creation-page' aria-label='创作工作区'>
@@ -37,41 +37,7 @@ export function Creation() {
             <p>从一个想法开始，让灵感有自己的模样。</p>
           </div>
 
-          <div className='creation-composer'>
-            <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
-            <textarea
-              id='creation-prompt'
-              value={prompt}
-              onChange={(event) => setPrompt(event.target.value)}
-              placeholder='描述你想创作的画面，试着说说主体、场景和风格…'
-              rows={4}
-            />
-            <div className='creation-composer-toolbar'>
-              <div className='creation-parameters'>
-                <span className='creation-mode'><Image size={17} aria-hidden='true' />图片生成</span>
-                <button className='creation-parameter' type='button' disabled>
-                  Seedream <ChevronDown size={13} aria-hidden='true' />
-                </button>
-                <label className='creation-ratio'>
-                  <SlidersHorizontal size={15} aria-hidden='true' />
-                  <span className='sr-only'>图片比例</span>
-                  <select value={ratio} onChange={(event) => setRatio(event.target.value)}>
-                    <option value='auto'>智能比例</option>
-                    <option value='1:1'>1:1 方形</option>
-                    <option value='16:9'>16:9 横图</option>
-                    <option value='9:16'>9:16 竖图</option>
-                  </select>
-                </label>
-                {/* 模型版本确定后再接入实际支持的分辨率，当前不展示虚构档位。 */}
-                <button className='creation-parameter' type='button' disabled>
-                  默认分辨率 <ChevronDown size={13} aria-hidden='true' />
-                </button>
-              </div>
-              <button className='creation-send' type='button' disabled aria-label='生成图片（即将开放）' title='图片生成即将开放'>
-                <ArrowUp size={21} aria-hidden='true' />
-              </button>
-            </div>
-          </div>
+          <CreationComposer key={sessionVersion} />
           <p className='creation-availability'>图片生成即将开放</p>
         </div>
       )}
