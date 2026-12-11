@@ -105,7 +105,13 @@ func New(
 	}
 
 	chatRepository := chat.NewRepository(db)
-	chatService := chat.NewService(chatRepository)
+	var fileStore knowledge.FileStore
+	var creationStore *knowledge.OSSStore
+	if cfg.OSS.Enabled() {
+		creationStore = knowledge.NewOSSStore(cfg.OSS)
+		fileStore = creationStore
+	}
+	chatService := chat.NewService(chatRepository, fileStore)
 	hub := chat.NewHub(logger)
 	publisher := chat.NewPublisher(hub)
 	runner, err := remote.NewRunner(
@@ -150,12 +156,6 @@ func New(
 	knowledgeRepository := knowledge.NewRepository(db)
 	knowledgeHandler := knowledge.NewHandler(knowledge.NewService(knowledgeRepository), logger)
 	knowledgeHandler.RegisterRoutes(api, authHandler.RequireAccessToken())
-	var fileStore knowledge.FileStore
-	var creationStore *knowledge.OSSStore
-	if cfg.OSS.Enabled() {
-		creationStore = knowledge.NewOSSStore(cfg.OSS)
-		fileStore = creationStore
-	}
 	chatHandler.RegisterCreationImageRoutes(engine, api, authHandler.RequireAccessToken(), runManager, chatRepository, creationStore)
 	knowledge.NewFileHandler(knowledge.NewFileService(knowledgeRepository, fileStore, runner), logger).
 		RegisterRoutes(api, authHandler.RequireAccessToken())

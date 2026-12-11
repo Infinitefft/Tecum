@@ -76,7 +76,7 @@ type Repository interface {
 		title string,
 		now time.Time,
 	) (*Chat, error)
-	DeleteChat(ctx context.Context, userID, chatID uuid.UUID) error
+	DeleteChat(ctx context.Context, userID, chatID uuid.UUID, deleteImages func(context.Context, []string) error) error
 	Snapshot(ctx context.Context, userID, chatID uuid.UUID) (*Chat, []Message, []Run, []AgentBlock, error)
 	StartChat(
 		ctx context.Context,
@@ -276,6 +276,7 @@ func (r *GormRepository) DeleteChat(
 	ctx context.Context,
 	userID uuid.UUID,
 	chatID uuid.UUID,
+	deleteImages func(context.Context, []string) error,
 ) error {
 	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var chat Chat
@@ -302,6 +303,16 @@ func (r *GormRepository) DeleteChat(
 		}
 		if activeRunCount > 0 {
 			return ErrRepositoryRunActive
+		}
+
+		// 与提交消息共用会话行锁，检查到清理完成之间不能再启动新 Run。
+		var imageKeys []string
+		if err := tx.Model(&CreationImage{}).Where("chat_id = ?", chatID).
+			Order("image_index ASC").Pluck("object_key", &imageKeys).Error; err != nil {
+			return fmt.Errorf("load creation images for deletion: %w", err)
+		}
+		if err := deleteImages(ctx, imageKeys); err != nil {
+			return err
 		}
 
 		// runs 引用 messages，按依赖顺序显式删除，避免 RESTRICT 外键阻止级联。

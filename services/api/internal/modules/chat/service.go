@@ -23,6 +23,11 @@ const (
 type Service struct {
 	repository Repository
 	now        func() time.Time
+	imageStore ImageDeleter
+}
+
+type ImageDeleter interface {
+	Delete(context.Context, string) error
 }
 
 func (s *Service) StartChat(
@@ -80,13 +85,17 @@ func (s *Service) StartChat(
 	return record, s.mapSubmitError(err)
 }
 
-func NewService(repository Repository) *Service {
-	return &Service{
+func NewService(repository Repository, imageStore ...ImageDeleter) *Service {
+	service := &Service{
 		repository: repository,
 		now: func() time.Time {
 			return time.Now().UTC()
 		},
 	}
+	if len(imageStore) > 0 {
+		service.imageStore = imageStore[0]
+	}
+	return service
 }
 
 func (s *Service) CreateChat(
@@ -195,7 +204,23 @@ func (s *Service) DeleteChat(
 	userID uuid.UUID,
 	chatID uuid.UUID,
 ) error {
-	err := s.repository.DeleteChat(ctx, userID, chatID)
+	err := s.repository.DeleteChat(ctx, userID, chatID, func(ctx context.Context, keys []string) error {
+		if len(keys) == 0 {
+			return nil
+		}
+		if s.imageStore == nil {
+			return newBusinessError("IMAGE_STORAGE_UNAVAILABLE", "图片存储尚未配置，暂时无法删除此会话", true, http.StatusServiceUnavailable)
+		}
+		cleanupContext, cancel := context.WithTimeout(ctx, 8*time.Second)
+		defer cancel()
+		// OSS 不参与数据库事务。失败保留记录；重试时重复删除已清理的对象是安全的。
+		for _, key := range keys {
+			if err := s.imageStore.Delete(cleanupContext, key); err != nil {
+				return newBusinessError("IMAGE_CLEANUP_FAILED", "图片清理未完成，会话记录已保留，请重试删除", true, http.StatusBadGateway)
+			}
+		}
+		return nil
+	})
 	switch {
 	case errors.Is(err, ErrRepositoryChatNotFound):
 		return newBusinessError(

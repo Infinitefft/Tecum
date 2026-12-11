@@ -241,7 +241,7 @@ func (r *CommandRouter) acceptAndStart(
 	_ = r.publisher.Accepted(connection, command, *record)
 	r.runs.PublishPending(*record, sequences)
 	r.runs.Start(record.Run)
-	if command.Type == CommandThreadStart && record.Chat.Type == nil {
+	if command.Type == CommandThreadStart {
 		r.runs.GenerateTitle(*record)
 	}
 }

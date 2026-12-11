@@ -61,16 +61,17 @@ type integrationSnapshot struct {
 }
 
 type integrationChat struct {
-	t           *testing.T
-	db          *gorm.DB
-	userID      uuid.UUID
-	server      *httptest.Server
-	socket      *websocket.Conn
-	requests    chan integrationAgentRequest
-	cancelled   chan string
-	frames      []integrationFrame
-	sequences   map[string]int64
-	contentGate chan struct{}
+	t              *testing.T
+	db             *gorm.DB
+	userID         uuid.UUID
+	server         *httptest.Server
+	socket         *websocket.Conn
+	requests       chan integrationAgentRequest
+	cancelled      chan string
+	frames         []integrationFrame
+	sequences      map[string]int64
+	contentGate    chan struct{}
+	generatedTitle string
 }
 
 func newIntegrationChat(t *testing.T) *integrationChat {
@@ -150,6 +151,17 @@ func newIntegrationChat(t *testing.T) *integrationChat {
 // The fake replaces only Node/model work. Requests still cross real HTTP/SSE,
 // RunManager, PostgreSQL, Publisher and the browser-facing WebSocket boundary.
 func (h *integrationChat) serveAgent(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost && r.URL.Path == "/title" && h.generatedTitle != "" {
+		var input agent.TitleInput
+		if err := json.NewDecoder(r.Body).Decode(&input); err != nil || input.ModelID != "test-model" || input.Content != "draw a dog" {
+			h.t.Error("invalid creation title request")
+			http.Error(w, "invalid title request", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]string{"title": h.generatedTitle})
+		return
+	}
 	if r.URL.Path == "/models" {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"default_model_id":"test-model","models":[{"id":"test-model","modelName":"Offline model","provider":"fixture","providerName":"Fixture","icon_url":""}]}`)

@@ -68,12 +68,32 @@ func TestChatTypePersistsAcrossListSnapshotAndRename(t *testing.T) {
 
 func TestPostgresCreationWebSocketTwoRounds(t *testing.T) {
 	h := newIntegrationChat(t)
+	h.generatedTitle = "小狗图片创作"
 	threadID, messageID := uuid.NewString(), uuid.NewString()
 	payload := json.RawMessage(`{"content":"draw a dog","type":"creation"}`)
 	command := ClientCommand{Type: CommandThreadStart, RequestID: uuid.NewString(), ThreadID: threadID, MessageID: messageID, Payload: payload}
 	first := h.command(command)
 	h.waitTerminal(first, RunStatusCompleted)
+	// 标题任务与正文并行，更新事件可能在正文结束前或结束后到达。
+	generated := func(frame integrationFrame) bool {
+		var payload ThreadUpdatedPayload
+		return frame.Type == "thread.updated" && json.Unmarshal(frame.Payload, &payload) == nil &&
+			payload.Title == h.generatedTitle && payload.Type != nil && *payload.Type == "creation"
+	}
+	found := false
+	for _, frame := range h.frames {
+		if generated(frame) {
+			found = true
+			break
+		}
+	}
+	if !found {
+		h.readUntil(generated)
+	}
 	snapshot := h.snapshot(threadID)
+	if snapshot.Thread.Title != h.generatedTitle {
+		t.Fatal("generated creation title was not persisted")
+	}
 	if snapshot.Thread.Type == nil || *snapshot.Thread.Type != "creation" || len(snapshot.Messages) != 2 {
 		t.Fatalf("creation was not saved: %+v", snapshot)
 	}
