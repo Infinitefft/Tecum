@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/base64"
 	"encoding/json"
@@ -28,6 +29,7 @@ type CreationImage struct {
 	ObjectKey        string
 	MimeType         string
 	CreatedAt        time.Time
+	DeletedAt        *time.Time
 }
 
 func creationImageResult(image CreationImage) gin.H {
@@ -47,7 +49,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 		if err := repository.db.WithContext(c.Request.Context()).
 			Select("creation_images.*").
 			Joins("JOIN chats ON chats.id = creation_images.chat_id").
-			Where("chats.user_id = ? AND chats.type = ?", identity.UserID, "creation").
+			Where("chats.user_id = ? AND chats.type = ? AND creation_images.deleted_at IS NULL", identity.UserID, "creation").
 			Order("creation_images.created_at DESC, creation_images.id DESC").Find(&images).Error; err != nil {
 			h.writeError(c, err)
 			return
@@ -61,6 +63,60 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			})
 		}
 		response.JSON(c, http.StatusOK, result)
+	})
+	api.DELETE("/chat/:id/images/:imageID", requireAuth, func(c *gin.Context) {
+		identity, chatID, ok := h.identityAndChatID(c)
+		if !ok {
+			return
+		}
+		imageID, err := uuid.Parse(c.Param("imageID"))
+		if err != nil {
+			h.writeError(c, invalidEnvelope("图片 ID 不合法"))
+			return
+		}
+		err = repository.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+			// 与提交消息、保存图片和删除会话共用会话锁，避免清理期间启动引用旧图的 Run。
+			var chat Chat
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ? AND user_id = ?", chatID, identity.UserID).First(&chat).Error; err != nil {
+				if err == gorm.ErrRecordNotFound {
+					return newBusinessError(ErrorChatNotFound, "会话不存在或无权访问", false, http.StatusNotFound)
+				}
+				return err
+			}
+			var image CreationImage
+			if err := tx.Where("id = ? AND chat_id = ?", imageID, chatID).First(&image).Error; err != nil {
+				if err == gorm.ErrRecordNotFound {
+					return newBusinessError("IMAGE_NOT_FOUND", "图片不存在或无权访问", false, http.StatusNotFound)
+				}
+				return err
+			}
+			if image.DeletedAt != nil {
+				return nil
+			}
+			var active int64
+			if err := tx.Model(&Run{}).Where("chat_id = ? AND status IN ?", chatID,
+				[]RunStatus{RunStatusPending, RunStatusRunning, RunStatusWaitingUser}).Count(&active).Error; err != nil {
+				return err
+			}
+			if active > 0 {
+				return newBusinessError(ErrorRunActive, "请等待生成完成或停止生成后再删除作品", true, http.StatusConflict)
+			}
+			if h.service.imageStore == nil {
+				return newBusinessError("IMAGE_STORAGE_UNAVAILABLE", "图片存储尚未配置，暂时无法删除作品", true, http.StatusServiceUnavailable)
+			}
+			cleanupContext, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)
+			defer cancel()
+			if err := h.service.imageStore.Delete(cleanupContext, image.ObjectKey); err != nil {
+				return newBusinessError("IMAGE_CLEANUP_FAILED", "图片清理未完成，请重试删除", true, http.StatusBadGateway)
+			}
+			// 保留编号占位和 Run 幂等身份，后续新图不能复用已删除图片的 index。
+			return tx.Model(&image).Update("deleted_at", time.Now().UTC()).Error
+		})
+		if err != nil {
+			h.writeError(c, err)
+			return
+		}
+		c.Status(http.StatusNoContent)
 	})
 	authorizeRun := func(c *gin.Context) (Run, bool) {
 		id, err := uuid.Parse(c.Param("id"))
@@ -93,7 +149,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			return
 		}
 		var images []CreationImage
-		if err := repository.db.WithContext(c.Request.Context()).Where("chat_id = ?", run.ChatID).Order("image_index ASC").Find(&images).Error; err != nil {
+		if err := repository.db.WithContext(c.Request.Context()).Where("chat_id = ? AND deleted_at IS NULL", run.ChatID).Order("image_index ASC").Find(&images).Error; err != nil {
 			c.Status(500)
 			return
 		}
@@ -117,6 +173,10 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 		}
 		var existing CreationImage
 		if err := repository.db.WithContext(c.Request.Context()).Where("run_id = ?", run.ID).First(&existing).Error; err == nil {
+			if existing.DeletedAt != nil {
+				c.Status(http.StatusGone)
+				return
+			}
 			c.JSON(200, creationImageResult(existing))
 			return
 		} else if err != gorm.ErrRecordNotFound {
@@ -157,7 +217,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 				c.Status(400)
 				return
 			}
-			if err := repository.db.WithContext(c.Request.Context()).Model(&CreationImage{}).Where("chat_id = ? AND image_index = ?", run.ChatID, index).Count(&count).Error; err != nil {
+			if err := repository.db.WithContext(c.Request.Context()).Model(&CreationImage{}).Where("chat_id = ? AND image_index = ? AND deleted_at IS NULL", run.ChatID, index).Count(&count).Error; err != nil {
 				c.Status(500)
 				return
 			}
@@ -182,6 +242,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&chat, "id = ?", run.ChatID).Error; err != nil {
 				return err
 			}
+			// 已删除图片仍占用原编号，不能过滤 deleted_at 后重新分配给新图。
 			if err := tx.Model(&CreationImage{}).Where("chat_id = ?", run.ChatID).Select("COALESCE(MAX(image_index),0) + 1").Scan(&image.ImageIndex).Error; err != nil {
 				return err
 			}
@@ -208,7 +269,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			return
 		}
 		var image CreationImage
-		if err := repository.db.WithContext(c.Request.Context()).Where("id = ? AND chat_id = ?", imageID, chatID).First(&image).Error; err != nil {
+		if err := repository.db.WithContext(c.Request.Context()).Where("id = ? AND chat_id = ? AND deleted_at IS NULL", imageID, chatID).First(&image).Error; err != nil {
 			c.Status(404)
 			return
 		}

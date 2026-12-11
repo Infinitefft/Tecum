@@ -73,3 +73,78 @@ func TestPostgresListCreationImages(t *testing.T) {
 		t.Fatal("another user can list these images")
 	}
 }
+
+func TestPostgresDeleteCreationImage(t *testing.T) {
+	db, userID := newIntegrationDatabase(t)
+	repository := NewRepository(db)
+	ctx := context.Background()
+	now := time.Now().UTC()
+	messageID := uuid.New()
+	creationType := "creation"
+	record, err := repository.StartChat(ctx, userID, uuid.New(), messageID, messageID.String(),
+		"test-model", "creation", "draw", TextFormatPlainText, now, &creationType, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	image := CreationImage{ID: uuid.New(), ChatID: record.Chat.ID, RunID: record.Run.ID, ImageIndex: 1,
+		Prompt: "draw", ReferenceIndexes: json.RawMessage("[]"), ObjectKey: "creation/test.png", MimeType: "image/png", CreatedAt: now}
+	if err := db.Create(&image).Error; err != nil {
+		t.Fatal(err)
+	}
+	store := &deletionImageStore{objects: map[string]bool{image.ObjectKey: true}}
+	handler := NewHandler(NewService(repository, store), nil, nil, nil, nil, config.Config{}, nil)
+	engine := gin.New()
+	identityID := userID
+	handler.RegisterCreationImageRoutes(engine, engine.Group("/api"), func(c *gin.Context) {
+		c.Set("eterion.auth.identity", &auth.Identity{UserID: identityID})
+	}, nil, repository, nil)
+	path := "/api/chat/" + image.ChatID.String() + "/images/" + image.ID.String()
+	request := func(method, url string, expectedStatus int) *httptest.ResponseRecorder {
+		t.Helper()
+		result := httptest.NewRecorder()
+		engine.ServeHTTP(result, httptest.NewRequest(method, url, nil))
+		if result.Code != expectedStatus {
+			t.Fatalf("%s %s: status=%d body=%s", method, url, result.Code, result.Body.String())
+		}
+		return result
+	}
+	identityID = uuid.New()
+	request(http.MethodDelete, path, http.StatusNotFound)
+	identityID = userID
+	request(http.MethodDelete, path, http.StatusConflict)
+	if len(store.calls) != 0 {
+		t.Fatal("unauthorized or active deletion touched storage")
+	}
+	if _, err := repository.EndRun(ctx, record.Run.ID, record.Run.OutputMessageID, RunStatusCancelled, "TEST_DONE", "", false, now); err != nil {
+		t.Fatal(err)
+	}
+	store.failKey = image.ObjectKey
+	request(http.MethodDelete, path, http.StatusBadGateway)
+	if err := db.First(&image, "id = ?", image.ID).Error; err != nil || image.DeletedAt != nil {
+		t.Fatal("storage failure marked the image deleted")
+	}
+	store.failKey = ""
+	request(http.MethodDelete, path, http.StatusNoContent)
+	request(http.MethodDelete, path, http.StatusNoContent)
+	if len(store.calls) != 2 || len(store.objects) != 0 {
+		t.Fatal("retry did not remove storage idempotently")
+	}
+	if err := db.First(&image, "id = ?", image.ID).Error; err != nil || image.DeletedAt == nil || image.ImageIndex != 1 {
+		t.Fatal("deleted image did not retain its index reservation")
+	}
+	request(http.MethodGet, path, http.StatusNotFound)
+	result := request(http.MethodGet, "/api/creation/images", http.StatusOK)
+	var body struct {
+		Data []json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal(result.Body.Bytes(), &body); err != nil || len(body.Data) != 0 {
+		t.Fatal("deleted image remained in the gallery")
+	}
+	var messages int64
+	if err := db.Model(&Message{}).Where("chat_id = ?", image.ChatID).Count(&messages).Error; err != nil || messages != 2 {
+		t.Fatal("image deletion removed chat history")
+	}
+	if err := NewService(repository).DeleteChat(ctx, userID, image.ChatID); err != nil {
+		t.Fatalf("chat deletion retried already-cleaned objects: %v", err)
+	}
+}

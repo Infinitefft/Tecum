@@ -2,6 +2,7 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
+import { ImageSkeleton } from '@/components/ImageSkeleton/ImageSkeleton';
 
 export function CreationImage({ src }: { src: string }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
@@ -9,16 +10,22 @@ export function CreationImage({ src }: { src: string }) {
   useEffect(() => {
     const controller = new AbortController();
     let loadedUrl: string | undefined;
-    void apiClient.get<Blob>(src.slice(4), { responseType: 'blob', signal: controller.signal, timeout: 60_000 }).then(({ data }) => {
+    void apiClient.get<Blob>(src.slice(4), { responseType: 'blob', signal: controller.signal, timeout: 60_000 }).then(async ({ data }) => {
       if (controller.signal.aborted) return;
-      loadedUrl = URL.createObjectURL(data);
-      setObjectUrl(loadedUrl);
+      const nextUrl = URL.createObjectURL(data);
+      loadedUrl = nextUrl;
+      // 接口返回 Blob 后还需要解码图片，准备就绪再替换骨架屏，避免短暂空白。
+      const image = new Image();
+      image.src = nextUrl;
+      await image.decode();
+      controller.signal.throwIfAborted();
+      setObjectUrl(nextUrl);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => { controller.abort(); if (loadedUrl) URL.revokeObjectURL(loadedUrl); };
   }, [src]);
 
   if (failed) return <div className='creation-image-placeholder' role='status'>图片暂时无法加载，请重新打开页面。</div>;
-  if (!objectUrl) return <div className='creation-image-placeholder' role='status'>正在加载图片…</div>;
+  if (!objectUrl) return <ImageSkeleton className='creation-image-loading' />;
   return (
     <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片'>
       <button className='creation-image' type='button' aria-label='查看创作图片'>

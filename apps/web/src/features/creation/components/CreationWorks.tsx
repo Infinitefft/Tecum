@@ -1,9 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Images } from 'lucide-react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
-import { listCreationImages } from '@/api/creation';
+import { deleteCreationImage, listCreationImages } from '@/api/creation';
+import type { CreationWork } from '@/api/creation';
+import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
+import deleteIcon from '@/assets/icons/chat-delete.svg';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { Masonry } from '@/components/Masonry/Masonry';
 import { useAuthStore } from '@/store/auth-store';
 
@@ -13,6 +19,10 @@ export function CreationWorks() {
   const user = useAuthStore((state) => state.user);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const bootstrapStatus = useAuthStore((state) => state.bootstrapStatus);
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState<CreationWork | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const query = useQuery({
     queryKey: ['creation-images', sessionVersion],
     queryFn: ({ signal }) => listCreationImages(signal),
@@ -20,6 +30,22 @@ export function CreationWorks() {
     gcTime: 0,
     retry: false,
   });
+
+  async function confirmDelete() {
+    if (!selected || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteCreationImage(selected.thread_id, selected.id);
+      queryClient.setQueryData<CreationWork[]>(['creation-images', sessionVersion], (images) =>
+        images?.filter((image) => image.id !== selected.id));
+      setSelected(null);
+    } catch (error) {
+      setDeleteError(getApiError(error)?.message ?? '删除作品失败，请稍后重试。');
+    } finally {
+      setIsDeleting(false);
+    }
+  }
 
   if (bootstrapStatus === 'pending' || (user && query.isPending)) {
     return <div className='creation-empty' role='status'>正在加载作品…</div>;
@@ -49,8 +75,22 @@ export function CreationWorks() {
     <div className='creation-works' aria-label='我的作品'>
       <Masonry items={query.data.map((image) => ({
         id: image.id,
-        content: <div className='creation-work'><CreationImage src={image.url} /></div>,
+        content: (
+          <div className='creation-work'>
+            <CreationImage src={image.url} />
+            <AppTooltip label='删除作品'>
+              <button className='creation-work-delete' type='button' aria-label='删除作品'
+                onClick={() => { setDeleteError(null); setSelected(image); }}>
+                <img src={deleteIcon} alt='' aria-hidden='true' />
+              </button>
+            </AppTooltip>
+          </div>
+        ),
       }))} />
+      {selected && <DeleteConfirmDialog title='删除这张作品？'
+        description='图片及其存储文件将被永久删除，原会话也将无法查看或引用这张图片，此操作无法恢复。'
+        error={deleteError} isDeleting={isDeleting} onCancel={() => { if (!isDeleting) setSelected(null); }}
+        onConfirm={() => { void confirmDelete(); }} />}
     </div>
   );
 }

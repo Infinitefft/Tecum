@@ -12,6 +12,7 @@ import chatHistoryIcon from '@/assets/icons/chat-history.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
 import creationHistoryIcon from '@/assets/icons/inspiration-window.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import type { ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
@@ -299,8 +300,9 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
       ) : null}
 
       {isDeleteDialogOpen ? (
-        <DeleteThreadDialog
-          title={displayTitle}
+        <DeleteConfirmDialog
+          title='删除这个会话？'
+          description={`“${displayTitle}”中的消息将一并删除，此操作无法恢复。`}
           error={deleteError}
           isDeleting={isDeleting}
           onCancel={closeDeleteDialog}
@@ -382,68 +384,6 @@ function RenameThreadDialog({
             onClick={onConfirm}
           >
             {isSaving ? '正在保存' : '确定'}
-          </button>
-        </div>
-      </section>
-    </div>,
-    document.body,
-  );
-}
-
-interface DeleteThreadDialogProps {
-  title: string;
-  error: string | null;
-  isDeleting: boolean;
-  onCancel: () => void;
-  onConfirm: () => void;
-}
-
-function DeleteThreadDialog({
-  title,
-  error,
-  isDeleting,
-  onCancel,
-  onConfirm,
-}: DeleteThreadDialogProps) {
-  return createPortal(
-    <div
-      className='conversation-dialog-overlay'
-      onClick={(event) => {
-        if (event.target === event.currentTarget) {
-          onCancel();
-        }
-      }}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onCancel();
-        }
-      }}
-    >
-      <section
-        className='conversation-dialog conversation-delete-dialog'
-        role='alertdialog'
-        aria-modal='true'
-        aria-labelledby='conversation-delete-title'
-        aria-describedby='conversation-delete-description'
-      >
-        <h2 id='conversation-delete-title'>删除这个会话？</h2>
-        <p id='conversation-delete-description'>“{title}”中的消息将一并删除，此操作无法恢复。</p>
-        {error ? (
-          <p className='conversation-dialog-error' role='alert'>
-            {error}
-          </p>
-        ) : null}
-        <div className='conversation-dialog-actions'>
-          <button type='button' autoFocus disabled={isDeleting} onClick={onCancel}>
-            取消
-          </button>
-          <button
-            className='conversation-delete-confirm'
-            type='button'
-            disabled={isDeleting}
-            onClick={onConfirm}
-          >
-            {isDeleting ? '正在删除' : '确定删除'}
           </button>
         </div>
       </section>

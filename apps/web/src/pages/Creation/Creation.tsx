@@ -18,7 +18,7 @@ export function Creation() {
       <header className='creation-header'>
         <nav className='creation-navigation' aria-label='创作导航'>
           <Link to={routePaths.creation} aria-current={!isWorks ? 'page' : undefined}>创作</Link>
-          <Link to={`${routePaths.creation}?view=works`} aria-current={isWorks ? 'page' : undefined}>我的作品</Link>
+          <Link to={`${routePaths.creation}?view=works`} aria-current={isWorks ? 'page' : undefined}>我的</Link>
         </nav>
       </header>
 
