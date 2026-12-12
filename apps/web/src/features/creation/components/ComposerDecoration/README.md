@@ -35,3 +35,11 @@ Chrome 中检查了空闲构图、输入沉降、清空恢复、鼠标拂动、�
 Context7 和 Chrome DevTools MCP 未在当前会话提供，因此使用官方文档及可用的 Chrome 浏览器控制工具截图和操作。未取得 GPU 时间、显存分析或长时间性能轨迹；未在真实设备上强制验证 WebGL 不可用、系统减少动态效果和后台暂停。上述生命周期路径由实现与代码检查覆盖，不能表述为全部经过实机验收。静态视觉已迭代，但不宣称与参考图逐像素一致。
 
 参考：[CatmullRomCurve3](https://threejs.org/docs/pages/CatmullRomCurve3.html)、[ShaderMaterial](https://threejs.org/docs/pages/ShaderMaterial.html)、[WebGLRenderer](https://threejs.org/docs/pages/WebGLRenderer.html)。
+
+## 丝绸质感微调
+
+保留主峰、谷底和整体样条轮廓，收窄左右端的截面，右端轻微上扬。固定数量的粒子中，一小部分重分布到两条带抖动的窄曲面脊带；左侧略增加纵向采样密度，前景脊带在右尾延续，后层提前淡出。不增加线条、网格、模糊或后处理。
+
+中峰增加局部横截面翻卷、曲面间的 Z 间距和第二层的局部转角；前景更明确，后景更淡。蓝紫粉青的色序不变，紫粉及边缘青蓝改为更柔和的颜色。输入沉降时脊带权重随 morph 退去，恢复原有宽向分布，避免山峦残留集中的细线。
+
+Chrome 截图逐项检查了左右收束、中峰前后层次、粒子丝绸流向；同时检查鼠标、输入沉降、清空恢复和 390px 窄屏。对照图为 `refinement-before.jpg` / `refinement-after.jpg`。本轮修改后短窗口采样仍为约 45 FPS、84,000 粒子、1 draw call，CPU 提交均值约 0.15ms；沿用前述测量限制。

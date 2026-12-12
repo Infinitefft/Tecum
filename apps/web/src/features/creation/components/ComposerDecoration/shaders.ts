@@ -12,7 +12,9 @@ export const vertexShader = /* glsl */ `
   uniform vec3 uPointerEffect;
   uniform float uFlowRate;
   uniform float uSettledOpacity;
+  uniform float uFilamentWidth;
   attribute vec4 aSeed;
+  attribute float aFilament;
   varying vec3 vColor;
   varying float vAlpha;
 
@@ -22,7 +24,13 @@ export const vertexShader = /* glsl */ `
 
   void main() {
     float t = fract(aSeed.x + uTime * uFlowRate * (1.0 - aSeed.z * 0.12));
-    float w = aSeed.y;
+    // A mild monotonic warp keeps slightly more samples in the left-hand opening.
+    t = mix(t, t * t, 0.08);
+    float morph = smoothstep(0.0, 1.0, uMorph);
+    float filament = step(0.5, aFilament) * (1.0 - morph);
+    float band = mix(-0.28, 0.44, step(1.5, aFilament));
+    band += 0.035 * sin(t * 8.0 + aSeed.z * 0.7);
+    float w = mix(aSeed.y, band + aSeed.y * uFilamentWidth, filament);
     float sheet = aSeed.z;
     vec4 spine = ribbonSample(t, sheet * 3.0);
     vec4 normal = ribbonSample(t, sheet * 3.0 + 1.0);
@@ -39,7 +47,6 @@ export const vertexShader = /* glsl */ `
     vec3 mountain = vec3(x, -0.65 + ridge - sheet * 0.070 - (w + 1.0) * 0.065,
       w * 0.48 - sheet * 0.40);
     mountain.y += sin(t * 24.0 + w * 3.0 - uTime * 0.35) * 0.012;
-    float morph = smoothstep(0.0, 1.0, uMorph);
     p = mix(p, mountain, morph);
     // Briefly loosen the weave in transit, rather than fading between two systems.
     p.y += sin(morph * 3.141593) * (aSeed.w - 0.5) * 0.18;
@@ -64,10 +71,18 @@ export const vertexShader = /* glsl */ `
     col = mix(col, violet, smoothstep(0.40, 0.60, t));
     col = mix(col, pink, smoothstep(0.58, 0.72, t));
     col = mix(col, cyan, smoothstep(0.77, 0.99, t));
-    vColor = col;
-    float edge = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.90, 1.0, t));
+    // Receding gauze is paler; the nearest sheet carries the crisp fold.
+    vColor = mix(col, vec3(1.0), sheet * 0.065);
+    float start = smoothstep(0.0, 0.075, t);
+    float tail = 1.0 - smoothstep(mix(0.84, 0.94, filament), 1.0, t);
+    float edge = start * tail;
     float gauze = 0.58 + 0.42 * pow(abs(w), 1.8);
-    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * (1.0 - sheet * 0.16)
+    float layers = mix(exp(-sheet * 0.46), 1.0 - sheet * 0.16, morph);
+    layers *= 1.0 - smoothstep(0.80, 0.98, t) * step(0.5, sheet) * (1.0 - morph);
+    float foreground = 1.0 + 0.20 * (1.0 - step(0.5, sheet)) * (1.0 - morph);
+    float weave = 1.0 + filament * 0.38;
+    float opening = 1.0 + 0.15 * exp(-pow((t - 0.14) / 0.14, 2.0)) * (1.0 - morph);
+    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground
       * mix(1.0, uSettledOpacity, morph) * (1.0 - uTyping * morph * 0.16);
   }
 `;

@@ -16,7 +16,10 @@ const VISUAL = {
   ribbonWidth: 1.7,
   frameAspect: 5.8,
   flowRate: 0.017,
-  palette: [0x50c8ea, 0x8490e2, 0xaf76e2, 0xee99d7],
+  palette: [0x74c9e5, 0x8f99dd, 0xb08bda, 0xe5acd6],
+  layerDepth: 0.4,
+  crestCurl: 0.18,
+  filamentWidth: 0.044,
   pointSize: 0.95,
   pointSizeVariation: 0.8,
   opacity: 0.34,
@@ -27,15 +30,15 @@ const VISUAL = {
   pointerDepth: 0.32,
   // Each control point is [horizontal, vertical, depth, half-width, roll].
   spine: [
-    [-1.04, -0.12, -0.1, 0.12, -0.5],
+    [-1.04, -0.12, -0.1, 0.035, -0.5],
     [-0.76, 0.02, 0.2, 0.25, 0.3],
     [-0.48, -0.2, -0.3, 0.33, 1.25],
     [-0.22, -0.57, 0.15, 0.21, 2.1],
-    [0.02, -0.2, 0.6, 0.3, 3.3],
-    [0.24, 0.42, 0.05, 0.42, 4.0],
-    [0.46, 0.18, -0.45, 0.35, 5.25],
+    [0.02, -0.2, 0.6, 0.3, 3.12],
+    [0.24, 0.42, 0.05, 0.42, 3.82],
+    [0.46, 0.18, -0.45, 0.35, 5.5],
     [0.69, -0.16, 0.2, 0.24, 6.1],
-    [1.04, 0.3, -0.05, 0.22, 6.8],
+    [1.04, 0.34, -0.05, 0.065, 6.8],
   ],
 };
 
@@ -47,10 +50,14 @@ function createRibbonTexture() {
   const zAxis = new THREE.Vector3(0, 0, 1);
   for (let sheet = 0; sheet < 3; sheet++) {
     const curve = new THREE.CatmullRomCurve3(
-      VISUAL.spine.map(
-        ([x, y, z], index) =>
-          new THREE.Vector3(x, y + sheet * 0.095 * Math.cos(index * 1.15), z - sheet * 0.29),
-      ),
+      VISUAL.spine.map(([x, y, z], index) => {
+        const crest = Math.exp(-(((index - 5) / 1.35) ** 2));
+        return new THREE.Vector3(
+          x,
+          y + sheet * 0.095 * Math.cos(index * 1.15),
+          z - sheet * VISUAL.layerDepth + crest * (0.24 - sheet * 0.18),
+        );
+      }),
       false,
       'centripetal',
     );
@@ -60,7 +67,7 @@ function createRibbonTexture() {
           new THREE.Vector3(
             index / 8,
             width * VISUAL.ribbonWidth * (1 - sheet * 0.15),
-            roll + sheet * 0.65,
+            roll + sheet * 0.65 + (sheet === 1 ? 0.55 * Math.exp(-(((index - 5) / 1.25) ** 2)) : 0),
           ),
       ),
       false,
@@ -85,7 +92,8 @@ function createRibbonTexture() {
         data.set([vector.x, vector.y, vector.z, extra], offset);
       };
       write(0, center, section.y);
-      write(1, normal, 0.16 + 0.11 * Math.sin(t * Math.PI));
+      const crest = Math.exp(-(((t - 0.62) / 0.15) ** 2));
+      write(1, normal, 0.16 + 0.11 * Math.sin(t * Math.PI) + crest * VISUAL.crestCurl);
       write(2, binormal, 0);
     }
   }
@@ -108,6 +116,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   camera.position.z = VISUAL.cameraDistance;
   const texture = createRibbonTexture();
   const seeds = new Float32Array(VISUAL.count * 4);
+  const filaments = new Float32Array(VISUAL.count);
   let seed = 417;
   const random = () => {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -116,6 +125,8 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   for (let i = 0; i < VISUAL.count; i++) {
     // Jittered surface sampling, never a spatial cloud or a visible row/column grid.
     seeds.set([random(), random() * 2 - 1, i % 3, random()], i * 4);
+    // Two narrow, jittered surface bands supply silk grain without lines or a grid.
+    filaments[i] = i % 14 < 2 && i % 3 < 2 ? (i % 14) + 1 : 0;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -123,6 +134,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     new THREE.BufferAttribute(new Float32Array(VISUAL.count * 3), 3),
   );
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+  geometry.setAttribute('aFilament', new THREE.BufferAttribute(filaments, 1));
   const uniforms = {
     uRibbon: { value: texture },
     uWorld: { value: new THREE.Vector2() },
@@ -150,6 +162,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     },
     uFlowRate: { value: VISUAL.flowRate },
     uSettledOpacity: { value: VISUAL.settledOpacity },
+    uFilamentWidth: { value: VISUAL.filamentWidth },
   };
   const material = new THREE.ShaderMaterial({
     vertexShader,
