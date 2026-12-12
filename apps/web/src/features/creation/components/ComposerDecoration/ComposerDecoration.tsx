@@ -6,10 +6,11 @@ import type { createComposerScene } from './scene';
 
 interface ComposerDecorationProps {
   hasText: boolean;
+  playIntro: boolean;
   containerRef: RefObject<HTMLFormElement | null>;
 }
 
-export function ComposerDecoration({ hasText, containerRef }: ComposerDecorationProps) {
+export function ComposerDecoration({ hasText, playIntro, containerRef }: ComposerDecorationProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ReturnType<typeof createComposerScene> | null>(null);
   const hasTextRef = useRef(hasText);
@@ -28,7 +29,7 @@ export function ComposerDecoration({ hasText, containerRef }: ComposerDecoration
       .then(({ createComposerScene }) => {
         if (disposed) return;
         try {
-          const instance = createComposerScene(host, container, hasTextRef.current);
+          const instance = createComposerScene(host, container, hasTextRef.current, playIntro);
           scene = instance;
           sceneRef.current = instance;
         } catch {
@@ -46,7 +47,7 @@ export function ComposerDecoration({ hasText, containerRef }: ComposerDecoration
       scene?.dispose();
       sceneRef.current = null;
     };
-  }, [containerRef]);
+  }, [containerRef, playIntro]);
   return (
     <div ref={hostRef} className={styles.decoration} aria-hidden='true' data-has-text={hasText} />
   );

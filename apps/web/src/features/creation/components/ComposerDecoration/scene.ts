@@ -7,9 +7,10 @@ const VISUAL = {
   cameraDistance: 6,
   fov: 30,
   fps: 60,
+  introSeconds: 1.45,
   settleSeconds: 1.2,
   riseSeconds: 1.4,
-  pointerDamping: 10,
+  pointerDamping: 9,
   flowRate: 0.032,
   palette: [0x8adeff, 0xa6b8fa, 0x7865ed, 0xffa8e8, 0xbaacfa, 0x94eaff],
 };
@@ -168,7 +169,12 @@ function createParticles() {
   return geometry;
 }
 
-export function createComposerScene(host: HTMLElement, container: HTMLElement, hasText: boolean) {
+export function createComposerScene(
+  host: HTMLElement,
+  container: HTMLElement,
+  hasText: boolean,
+  playIntro: boolean,
+) {
   const renderer = new THREE.WebGLRenderer({
     alpha: true,
     antialias: false,
@@ -186,6 +192,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   const textarea = container.querySelector('textarea');
   const measure = document.createElement('canvas').getContext('2d');
   const geometry = createParticles();
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const uniforms = {
     uRibbon: { value: texture },
     uRidges: { value: ridgeTexture },
@@ -194,6 +201,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     uWorld: { value: new THREE.Vector2() },
     uDpr: { value: 1 },
     uTime: { value: 0 },
+    uIntro: { value: playIntro && !hasText && !preference.matches ? 0 : 1 },
     uMorph: { value: hasText ? 1 : 0 },
     uTyping: { value: 0 },
     uPointer: { value: new THREE.Vector3(0, 0, 0) },
@@ -266,6 +274,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   let lastTime = 0;
   let nextFrameAt = 0;
   let elapsed = 0;
+  let introSpeed = 1;
   let targetMorph = hasText ? 1 : 0;
   let morphVelocity = 0;
   let typing = 0;
@@ -275,7 +284,6 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   let sampleFrames = 0;
   let sampleSubmitMs = 0;
   let sampleIntervals: number[] = [];
-  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
   const pointerTarget = new THREE.Vector3();
   const velocityTarget = new THREE.Vector2();
   let lastPointerTime = 0;
@@ -289,10 +297,8 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     if (pointerTarget.z < 0.02) {
       uniforms.uPointer.value.set(x, y, 0);
     } else {
-      velocityTarget.set(
-        THREE.MathUtils.clamp((x - pointerTarget.x) / delta, -1, 1),
-        THREE.MathUtils.clamp((y - pointerTarget.y) / delta, -1, 1),
-      );
+      velocityTarget.set((x - pointerTarget.x) / delta, (y - pointerTarget.y) / delta);
+      velocityTarget.clampLength(0, 1);
     }
     pointerTarget.set(x, y, 1);
     lastPointerTime = event.timeStamp;
@@ -316,6 +322,13 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     typing *= Math.exp(-delta * 2.8);
     uniforms.uTyping.value = THREE.MathUtils.damp(uniforms.uTyping.value, typing, 12, delta);
     uniforms.uTextFill.value = THREE.MathUtils.damp(uniforms.uTextFill.value, textFill, 9, delta);
+    // Let the opening coast to a stop while the current shape flows into the ridges.
+    // If cleared mid-transition, continue unfolding from this same point.
+    if (uniforms.uIntro.value < 1) {
+      introSpeed = THREE.MathUtils.damp(introSpeed, 1 - targetMorph, 16, delta);
+      const progress = uniforms.uIntro.value + (delta * introSpeed) / VISUAL.introSeconds;
+      uniforms.uIntro.value = Math.min(1, progress);
+    }
     if (uniforms.uMorph.value === targetMorph) return;
 
     // Keep position and momentum on reversal. Per-particle easing lives in GLSL.
@@ -324,6 +337,8 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     const progress = uniforms.uMorph.value + delta * morphVelocity;
     uniforms.uMorph.value = THREE.MathUtils.clamp(progress, 0, 1);
     if (uniforms.uMorph.value === targetMorph) morphVelocity = 0;
+    // At full settlement the opening has no weight. Retire it before any later rise.
+    if (uniforms.uMorph.value === 1) uniforms.uIntro.value = 1;
   }
 
   function render(now: number) {
@@ -331,6 +346,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     if (!canAnimate()) return;
     if (preference.matches) {
       morphVelocity = 0;
+      uniforms.uIntro.value = 1;
       uniforms.uMorph.value = targetMorph;
       uniforms.uTextFill.value = textFill;
       uniforms.uTyping.value = 0;

@@ -91,7 +91,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   const canSubmit = hasText && !sending && (!user || (connected && ready && !busy));
   return (
     <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
-      <ComposerDecoration hasText={hasText} containerRef={containerRef} />
+      <ComposerDecoration hasText={hasText} playIntro={!threadId} containerRef={containerRef} />
       <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
       <textarea id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'

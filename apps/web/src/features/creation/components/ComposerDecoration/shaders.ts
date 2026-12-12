@@ -6,6 +6,7 @@ export const vertexShader = /* glsl */ `
   uniform vec2 uWorld;
   uniform float uDpr;
   uniform float uTime;
+  uniform float uIntro;
   uniform float uMorph;
   uniform float uTyping;
   uniform vec3 uPointer;
@@ -71,6 +72,36 @@ export const vertexShader = /* glsl */ `
       p.y += sin(32.0 * w + phase) * 0.009 + (grain - 0.5) * 0.025;
     }
 
+    // Unroll the five veils from a common filament. The blue-violet centre
+    // opens first; the loose outer rows trace wider arcs back into the weave.
+    float open = 1.0;
+    float threadOpacity = 0.0;
+    float threadSlope = 0.0;
+    if (uIntro < 1.0) {
+      float outward = abs(x);
+      float dust = smoothstep(0.85, 1.0, w);
+      float start = 0.02 + 0.24 * outward + 0.025 * sheet + 0.07 * w;
+      float finish = 0.68 + 0.15 * outward + 0.021 * sheet + 0.065 * w + 0.02 * grain;
+      open = smoothstep(start, finish, uIntro);
+      float wave = 13.5 * (t - 0.47) - 0.56 * uTime;
+      float reach = 0.72 + 0.13 * smoothstep(0.0, 0.46, uIntro);
+      float spine = -0.075 + amplitude * (0.094 * sin(wave) + 0.021 * sin(2.0 * wave));
+      threadSlope = -amplitude * (0.094 * cos(wave) + 0.042 * cos(2.0 * wave)) * 6.75 / reach;
+      float angle = phase + 4.8 * w + 0.95 * uTime;
+      float radius = 0.012 + 0.064 * span + 0.018 * grain;
+      float scatter = dust * (grain - 0.5) * (0.86 + 0.26 * sin(phase));
+      float depth = 0.16 * sin(angle) + 0.65 * scatter;
+      vec2 thread = vec2(x * reach, spine + radius * cos(angle));
+      thread += vec2(0.04 * sin(phase), 0.85 * amplitude) * scatter;
+      thread.y += (grain - 0.5) * 0.018;
+      vec3 seed = vec3(thread * (1.0 - depth / cameraPosition.z), depth);
+      float arc = 4.0 * open * (1.0 - open);
+      p = mix(seed, p, open);
+      p.yz += arc * vec2(amplitude * (0.052 + 0.068 * sin(angle)), 0.22 * cos(angle));
+      threadOpacity = (0.019 + 0.019 * grain + 0.19 * dust) * (1.0 + 0.65 * compact)
+        * (0.54 + 0.46 * smoothstep(0.0, 0.14, uIntro)) * (1.0 - 0.55 * outward);
+    }
+
     float ridgeSlope = 0.0;
     float ridgeOpacity = 0.0;
     float highlight = 0.0;
@@ -110,10 +141,10 @@ export const vertexShader = /* glsl */ `
 
     vec2 distanceToPointer = p.xy / (1.0 - p.z / cameraPosition.z) - uPointer.xy;
     distanceToPointer.x *= aspect;
-    float influence = exp(-dot(distanceToPointer, distanceToPointer) / 0.42) * uPointer.z;
+    float influence = exp(-dot(distanceToPointer, distanceToPointer) / 0.27) * uPointer.z;
     // Lift the fabric in the drag direction, preserving the local weave.
-    p += vec3(0.033 * uVelocity.x, 0.19 + 0.16 * uVelocity.y, 0.19)
-      * influence * mix(1.0, 0.38, morph);
+    p += vec3(0.014 * uVelocity.x, 0.083 + 0.056 * uVelocity.y, 0.08)
+      * influence * mix(1.0, 0.32, morph);
     p.xy *= uWorld;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * view;
@@ -125,6 +156,7 @@ export const vertexShader = /* glsl */ `
     if (stretch > 0.0) {
       vec2 next = texture2D(uRibbon, uv + vec2(0.004, 0.0)).xy;
       float slope = (mix(next.x, next.y, span) - height) * amplitude / 0.004;
+      if (uIntro < 1.0) slope = mix(threadSlope, slope, open);
       slope = mix(slope, ridgeSlope, morph);
       vFiber = stretch * normalize(vec2(-slope * uWorld.y, uWorld.x));
     }
@@ -136,6 +168,7 @@ export const vertexShader = /* glsl */ `
     float opacity = rail.w * (0.44 + 0.34 * grain + 0.10 * rim) * (1.0 - smoothstep(0.82, 1.16, w));
     // The counter-fold dissolves above the valley and sharpens into the pink hem.
     if (sheet == 2.0) opacity *= 1.0 - 0.83 * rim * bell((t - 0.34) / 0.104);
+    if (uIntro < 1.0) opacity = mix(threadOpacity, opacity, open);
     if (morph > 0.0) {
       float tint = t + 0.063 * bell((t - 0.43) / 0.162);
       vec3 pigment = mix(dye(tint), vec3(1.0), 0.018 + 0.072 * span + 0.92 * max(sheen, highlight));
