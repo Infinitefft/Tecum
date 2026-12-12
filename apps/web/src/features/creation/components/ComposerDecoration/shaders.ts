@@ -14,6 +14,8 @@ export const vertexShader = /* glsl */ `
   uniform float uSettledOpacity;
   uniform float uFilamentWidth;
   uniform float uBackdropVisibility;
+  // Fold visibility, peripheral visibility, fold pigment depth, auxiliary visibility.
+  uniform vec4 uMaterialContrast;
   attribute vec4 aSeed;
   attribute float aFilament;
   varying vec3 vColor;
@@ -76,8 +78,16 @@ export const vertexShader = /* glsl */ `
     col = mix(col, violet, smoothstep(0.40, 0.60, t));
     col = mix(col, pink, smoothstep(0.58, 0.72, t));
     col = mix(col, cyan, smoothstep(0.77, 0.99, t));
-    // Receding gauze is paler; the nearest sheet carries the crisp fold.
-    vColor = mix(col, vec3(1.0), sheet * 0.065);
+    // Material weighting only: every particle keeps its existing position and path.
+    float interior = 1.0 - smoothstep(0.38, 1.0, abs(w));
+    float foldCore = exp(-pow((w - band) / 0.085, 2.0));
+    float crossing = exp(-pow((t - 0.64) / 0.14, 2.0)) * interior;
+    float crease = clamp(filament + foldCore * 0.45 + crossing * 0.22, 0.0, 1.0) * (1.0 - morph);
+    vec3 surfaceNormal = normalize(binormal.xyz - normal.xyz * (2.0 * w * normal.w / max(spine.w, 0.01)));
+    float faceLight = mix(0.88, 1.04, abs(surfaceNormal.z));
+    vec3 pigment = col * faceLight * (1.0 - crease * uMaterialContrast.z);
+    // Keep distant sheets paler and the outermost particles airy.
+    vColor = mix(pigment, vec3(1.0), sheet * 0.045 + (1.0 - interior) * 0.035);
     float start = smoothstep(0.0, 0.075, t);
     float tail = 1.0 - smoothstep(mix(0.84, 0.94, filament), 1.0, t);
     float edge = start * tail;
@@ -85,12 +95,15 @@ export const vertexShader = /* glsl */ `
     float layers = mix(exp(-sheet * 0.46), 1.0 - sheet * 0.16, morph);
     float leftBackdrop = step(1.5, sheet) * (1.0 - smoothstep(0.48, 0.66, t)) * (1.0 - morph);
     layers *= mix(1.0, uBackdropVisibility, leftBackdrop);
+    layers *= mix(1.0, uMaterialContrast.w, step(0.5, sheet) * (1.0 - morph));
     layers *= 1.0 - smoothstep(0.80, 0.98, t) * step(0.5, sheet) * (1.0 - morph);
     float foreground = 1.0 + 0.20 * (1.0 - step(0.5, sheet)) * (1.0 - morph);
     float weave = 1.0 + filament * 0.55;
     float perimeter = mix(1.0, 0.78, smoothstep(0.55, 1.0, abs(w)) * (1.0 - morph));
+    float materialDensity = mix(uMaterialContrast.y, 1.10, interior) + crease * uMaterialContrast.x;
+    materialDensity = mix(materialDensity, 1.0, morph);
     float opening = 1.0 + 0.15 * exp(-pow((t - 0.14) / 0.14, 2.0)) * (1.0 - morph);
-    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground * perimeter
+    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground * perimeter * materialDensity
       * mix(1.0, uSettledOpacity, morph) * (1.0 - uTyping * morph * 0.16);
   }
 `;
