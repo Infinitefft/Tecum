@@ -4,8 +4,9 @@ import { fragmentShader, vertexShader } from './shaders';
 
 // Normalized composition coordinates. Keep visual tuning independent of business state.
 const VISUAL = {
-  count: 84000,
-  compactCount: 36000,
+  baseCount: 84000,
+  count: 94500,
+  compactCount: 40500,
   maxDpr: 1.6,
   cameraDistance: 6,
   fov: 30,
@@ -16,18 +17,18 @@ const VISUAL = {
   ribbonWidth: 1.7,
   frameAspect: 5.8,
   flowRate: 0.017,
-  palette: [0x53b8de, 0x7481d8, 0x9b68d5, 0xe18ac8],
+  palette: [0xa5e5f5, 0xa8b9ff, 0x9781f4, 0xf1b0e9, 0xc7b5f5, 0xa4e8f3],
   layerDepth: 0.4,
   crestCurl: 0.18,
   filamentWidth: 0.044,
   backdropVisibility: 1.4,
-  pointSize: 0.95,
-  pointSizeVariation: 0.8,
+  pointSize: 0.93,
+  pointSizeVariation: 0.72,
   opacity: 0.43,
   opacityVariation: 0.34,
-  foldVisibility: 0.36,
+  foldVisibility: 0.2,
   edgeVisibility: 0.76,
-  foldPigment: 0.22,
+  foldHighlight: 0.035,
   auxiliaryVisibility: 1.1,
   settledOpacity: 0.48,
   pointerRadiusSquared: 0.35,
@@ -146,6 +147,8 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     powerPreference: 'low-power',
   });
   renderer.setClearColor(0xffffff, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
   host.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VISUAL.fov, 1, 0.1, 20);
@@ -164,6 +167,11 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     // Two narrow, jittered surface bands supply silk grain without lines or a grid.
     filaments[i] = i % 14 < 2 && i % 3 < 2 ? (i % 14) + 1 : 0;
     if (i % 3 === 2 && i % 28 === 0) filaments[i] = 1;
+    if (i >= VISUAL.baseCount) {
+      // New samples stay inside the existing surface, away from its dense ridges.
+      seeds[i * 4 + 1] *= 0.72;
+      filaments[i] = 0;
+    }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -172,6 +180,15 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   );
   geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
   geometry.setAttribute('aFilament', new THREE.BufferAttribute(filaments, 1));
+  // Interleave one interior fill sample per eight original samples so the compact
+  // draw range also receives exactly 12.5% more particles, without moving old ones.
+  const order = new Uint32Array(VISUAL.count);
+  for (let i = 0; i < VISUAL.baseCount; i++) {
+    const slot = i + Math.floor(i / 8);
+    order[slot] = i;
+    if (i % 8 === 7) order[slot + 1] = VISUAL.baseCount + Math.floor(i / 8);
+  }
+  geometry.setIndex(new THREE.BufferAttribute(order, 1));
   const uniforms = {
     uRibbon: { value: texture },
     uWorld: { value: new THREE.Vector2() },
@@ -205,7 +222,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
       value: new THREE.Vector4(
         VISUAL.foldVisibility,
         VISUAL.edgeVisibility,
-        VISUAL.foldPigment,
+        VISUAL.foldHighlight,
         VISUAL.auxiliaryVisibility,
       ),
     },
@@ -216,6 +233,9 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     transparent: true,
     depthWrite: false,
     depthTest: false,
+    blending: THREE.NormalBlending,
+    premultipliedAlpha: false,
+    toneMapped: false,
     uniforms,
   });
   const points = new THREE.Points(geometry, material);

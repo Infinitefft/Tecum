@@ -7,14 +7,14 @@ export const vertexShader = /* glsl */ `
   uniform float uTyping;
   uniform vec3 uPointer;
   uniform vec2 uVelocity;
-  uniform vec3 uPalette[4];
+  uniform vec3 uPalette[6];
   uniform vec4 uStyle;
   uniform vec3 uPointerEffect;
   uniform float uFlowRate;
   uniform float uSettledOpacity;
   uniform float uFilamentWidth;
   uniform float uBackdropVisibility;
-  // Fold visibility, peripheral visibility, fold pigment depth, auxiliary visibility.
+  // Fold visibility, peripheral visibility, fold highlight, auxiliary visibility.
   uniform vec4 uMaterialContrast;
   attribute vec4 aSeed;
   attribute float aFilament;
@@ -70,22 +70,21 @@ export const vertexShader = /* glsl */ `
     gl_Position = projectionMatrix * view;
     gl_PointSize = clamp((uStyle.x + aSeed.w * uStyle.y) * uDpr * 6.0 / -view.z, 0.8, 3.5);
 
-    vec3 cyan = uPalette[0];
-    vec3 blue = uPalette[1];
-    vec3 violet = uPalette[2];
-    vec3 pink = uPalette[3];
-    vec3 col = mix(cyan, blue, smoothstep(0.05, 0.38, t));
-    col = mix(col, violet, smoothstep(0.40, 0.60, t));
-    col = mix(col, pink, smoothstep(0.58, 0.72, t));
-    col = mix(col, cyan, smoothstep(0.77, 0.99, t));
+    // sRGB hex stops are converted to Linear-sRGB by THREE.Color, interpolated
+    // here, then converted once to output sRGB in the fragment shader.
+    vec3 col = mix(uPalette[0], uPalette[1], smoothstep(0.0, 0.25, t));
+    col = mix(col, uPalette[2], smoothstep(0.25, 0.48, t));
+    col = mix(col, uPalette[3], smoothstep(0.48, 0.69, t));
+    col = mix(col, uPalette[4], smoothstep(0.69, 0.84, t));
+    col = mix(col, uPalette[5], smoothstep(0.84, 1.0, t));
     // Material weighting only: every particle keeps its existing position and path.
     float interior = 1.0 - smoothstep(0.38, 1.0, abs(w));
     float foldCore = exp(-pow((w - band) / 0.085, 2.0));
     float crossing = exp(-pow((t - 0.64) / 0.14, 2.0)) * interior;
     float crease = clamp(filament + foldCore * 0.45 + crossing * 0.22, 0.0, 1.0) * (1.0 - morph);
     vec3 surfaceNormal = normalize(binormal.xyz - normal.xyz * (2.0 * w * normal.w / max(spine.w, 0.01)));
-    float faceLight = mix(0.88, 1.04, abs(surfaceNormal.z));
-    vec3 pigment = col * faceLight * (1.0 - crease * uMaterialContrast.z);
+    float faceLight = mix(0.015, 0.05, abs(surfaceNormal.z));
+    vec3 pigment = mix(col, vec3(1.0), faceLight + crease * uMaterialContrast.z);
     // Keep distant sheets paler and the outermost particles airy.
     vColor = mix(pigment, vec3(1.0), sheet * 0.045 + (1.0 - interior) * 0.035);
     float start = smoothstep(0.0, 0.075, t);
