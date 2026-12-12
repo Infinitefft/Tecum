@@ -13,6 +13,7 @@ export const vertexShader = /* glsl */ `
   uniform float uFlowRate;
   uniform float uSettledOpacity;
   uniform float uFilamentWidth;
+  uniform float uBackdropVisibility;
   attribute vec4 aSeed;
   attribute float aFilament;
   varying vec3 vColor;
@@ -30,7 +31,11 @@ export const vertexShader = /* glsl */ `
     float filament = step(0.5, aFilament) * (1.0 - morph);
     float band = mix(-0.28, 0.44, step(1.5, aFilament));
     band += 0.035 * sin(t * 8.0 + aSeed.z * 0.7);
-    float w = mix(aSeed.y, band + aSeed.y * uFilamentWidth, filament);
+    // A fine core and softer shoulders, rather than an equally dense flat stripe.
+    float fiberOffset = sign(aSeed.y) * pow(abs(aSeed.y), 1.45) * uFilamentWidth * 1.35;
+    float w = mix(aSeed.y, band + fiberOffset, filament);
+    float body = sign(w) * pow(abs(w), 1.12);
+    w = mix(w, body, (1.0 - filament) * (1.0 - morph));
     float sheet = aSeed.z;
     vec4 spine = ribbonSample(t, sheet * 3.0);
     vec4 normal = ribbonSample(t, sheet * 3.0 + 1.0);
@@ -78,11 +83,14 @@ export const vertexShader = /* glsl */ `
     float edge = start * tail;
     float gauze = 0.58 + 0.42 * pow(abs(w), 1.8);
     float layers = mix(exp(-sheet * 0.46), 1.0 - sheet * 0.16, morph);
+    float leftBackdrop = step(1.5, sheet) * (1.0 - smoothstep(0.48, 0.66, t)) * (1.0 - morph);
+    layers *= mix(1.0, uBackdropVisibility, leftBackdrop);
     layers *= 1.0 - smoothstep(0.80, 0.98, t) * step(0.5, sheet) * (1.0 - morph);
     float foreground = 1.0 + 0.20 * (1.0 - step(0.5, sheet)) * (1.0 - morph);
-    float weave = 1.0 + filament * 0.38;
+    float weave = 1.0 + filament * 0.55;
+    float perimeter = mix(1.0, 0.78, smoothstep(0.55, 1.0, abs(w)) * (1.0 - morph));
     float opening = 1.0 + 0.15 * exp(-pow((t - 0.14) / 0.14, 2.0)) * (1.0 - morph);
-    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground
+    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground * perimeter
       * mix(1.0, uSettledOpacity, morph) * (1.0 - uTyping * morph * 0.16);
   }
 `;

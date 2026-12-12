@@ -20,6 +20,7 @@ const VISUAL = {
   layerDepth: 0.4,
   crestCurl: 0.18,
   filamentWidth: 0.044,
+  backdropVisibility: 1.4,
   pointSize: 0.95,
   pointSizeVariation: 0.8,
   opacity: 0.34,
@@ -40,6 +41,24 @@ const VISUAL = {
     [0.69, -0.16, 0.2, 0.24, 6.1],
     [1.04, 0.34, -0.05, 0.065, 6.8],
   ],
+  // The far sheet arches above the foreground valley, then rejoins its existing
+  // controls at the main crest. Only its left-hand span has a separate path.
+  backdrop: [
+    [-1.04, -0.1, -0.95, 0.035, -0.3],
+    [-0.76, 0.12, -0.8, 0.29, 0.1],
+    [-0.48, 0.3, -1.05, 0.43, 0.65],
+    [-0.22, 0.23, -1.1, 0.46, 1.1],
+    [0.02, 0.09, -0.75, 0.34, 3.7],
+  ],
+  // Reuse the middle sheet's right-hand span as a lower, independently folded
+  // veil. Its crest is later and lower than the foreground crest, not an offset copy.
+  underlay: [
+    [0.02, -0.3, -0.26, 0.22, 3.9],
+    [0.24, -0.12, -0.5, 0.36, 4.2],
+    [0.46, 0.06, -0.72, 0.34, 5.0],
+    [0.69, -0.08, -0.3, 0.28, 6.2],
+    [1.04, 0.22, -0.36, 0.065, 6.8],
+  ],
 };
 
 function createRibbonTexture() {
@@ -51,6 +70,13 @@ function createRibbonTexture() {
   for (let sheet = 0; sheet < 3; sheet++) {
     const curve = new THREE.CatmullRomCurve3(
       VISUAL.spine.map(([x, y, z], index) => {
+        const auxiliary =
+          sheet === 2
+            ? VISUAL.backdrop[index]
+            : sheet === 1
+              ? VISUAL.underlay[index - 4]
+              : undefined;
+        if (auxiliary) return new THREE.Vector3(auxiliary[0], auxiliary[1], auxiliary[2]);
         const crest = Math.exp(-(((index - 5) / 1.35) ** 2));
         return new THREE.Vector3(
           x,
@@ -62,14 +88,20 @@ function createRibbonTexture() {
       'centripetal',
     );
     const shape = new THREE.CatmullRomCurve3(
-      VISUAL.spine.map(
-        ([, , , width, roll], index) =>
-          new THREE.Vector3(
-            index / 8,
-            width * VISUAL.ribbonWidth * (1 - sheet * 0.15),
+      VISUAL.spine.map(([, , , width, roll], index) => {
+        const auxiliary =
+          sheet === 2
+            ? VISUAL.backdrop[index]
+            : sheet === 1
+              ? VISUAL.underlay[index - 4]
+              : undefined;
+        return new THREE.Vector3(
+          index / 8,
+          (auxiliary?.[3] ?? width) * VISUAL.ribbonWidth * (1 - sheet * 0.15),
+          auxiliary?.[4] ??
             roll + sheet * 0.65 + (sheet === 1 ? 0.55 * Math.exp(-(((index - 5) / 1.25) ** 2)) : 0),
-          ),
-      ),
+        );
+      }),
       false,
       'catmullrom',
       0.5,
@@ -127,6 +159,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     seeds.set([random(), random() * 2 - 1, i % 3, random()], i * 4);
     // Two narrow, jittered surface bands supply silk grain without lines or a grid.
     filaments[i] = i % 14 < 2 && i % 3 < 2 ? (i % 14) + 1 : 0;
+    if (i % 3 === 2 && i % 28 === 0) filaments[i] = 1;
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -163,6 +196,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     uFlowRate: { value: VISUAL.flowRate },
     uSettledOpacity: { value: VISUAL.settledOpacity },
     uFilamentWidth: { value: VISUAL.filamentWidth },
+    uBackdropVisibility: { value: VISUAL.backdropVisibility },
   };
   const material = new THREE.ShaderMaterial({
     vertexShader,
