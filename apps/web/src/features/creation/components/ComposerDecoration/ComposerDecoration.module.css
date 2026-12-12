@@ -6,7 +6,7 @@
   border-radius: inherit;
   pointer-events: none;
   /* Keep the first line and toolbar legible without an opaque backing plate. */
-  mask-image: linear-gradient(to bottom, transparent 3%, #000 25%, #000 71%, transparent 94%);
+  mask-image: linear-gradient(to bottom, transparent 1%, #000 14%, #000 80%, transparent 98%);
 }
 
 .decoration canvas {

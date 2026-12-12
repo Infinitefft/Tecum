@@ -2,142 +2,170 @@ import * as THREE from 'three';
 
 import { fragmentShader, vertexShader } from './shaders';
 
-// Normalized composition coordinates. Keep visual tuning independent of business state.
 const VISUAL = {
-  baseCount: 84000,
-  count: 94500,
-  compactCount: 40500,
-  maxDpr: 1.6,
+  maxDpr: 2,
   cameraDistance: 6,
   fov: 30,
-  fps: 45,
-  flowSpeed: 1,
-  morphDamping: 2.0,
-  pointerDamping: 6,
-  ribbonWidth: 1.7,
-  frameAspect: 5.8,
-  flowRate: 0.017,
-  palette: [0xa5e5f5, 0xa8b9ff, 0x9781f4, 0xf1b0e9, 0xc7b5f5, 0xa4e8f3],
-  layerDepth: 0.4,
-  crestCurl: 0.18,
-  filamentWidth: 0.044,
-  backdropVisibility: 1.4,
-  pointSize: 0.93,
-  pointSizeVariation: 0.72,
-  opacity: 0.43,
-  opacityVariation: 0.34,
-  foldVisibility: 0.2,
-  edgeVisibility: 0.76,
-  foldHighlight: 0.035,
-  auxiliaryVisibility: 1.1,
-  settledOpacity: 0.48,
-  pointerRadiusSquared: 0.35,
-  pointerLift: 0.14,
-  pointerDepth: 0.32,
-  // Each control point is [horizontal, vertical, depth, half-width, roll].
-  spine: [
-    [-1.04, -0.12, -0.1, 0.035, -0.5],
-    [-0.76, 0.02, 0.2, 0.25, 0.3],
-    [-0.48, -0.2, -0.3, 0.33, 1.25],
-    [-0.22, -0.57, 0.15, 0.21, 2.1],
-    [0.02, -0.2, 0.6, 0.3, 3.12],
-    [0.24, 0.42, 0.05, 0.42, 3.82],
-    [0.46, 0.18, -0.45, 0.35, 5.5],
-    [0.69, -0.16, 0.2, 0.24, 6.1],
-    [1.04, 0.34, -0.05, 0.065, 6.8],
-  ],
-  // The far sheet arches above the foreground valley, then rejoins its existing
-  // controls at the main crest. Only its left-hand span has a separate path.
-  backdrop: [
-    [-1.04, -0.1, -0.95, 0.035, -0.3],
-    [-0.76, 0.12, -0.8, 0.29, 0.1],
-    [-0.48, 0.3, -1.05, 0.43, 0.65],
-    [-0.22, 0.23, -1.1, 0.46, 1.1],
-    [0.02, 0.09, -0.75, 0.34, 3.7],
-  ],
-  // Reuse the middle sheet's right-hand span as a lower, independently folded
-  // veil. Its crest is later and lower than the foreground crest, not an offset copy.
-  underlay: [
-    [0.02, -0.3, -0.26, 0.22, 3.9],
-    [0.24, -0.12, -0.5, 0.36, 4.2],
-    [0.46, 0.06, -0.72, 0.34, 5.0],
-    [0.69, -0.08, -0.3, 0.28, 6.2],
-    [1.04, 0.22, -0.36, 0.065, 6.8],
-  ],
+  fps: 60,
+  settleSeconds: 1.2,
+  riseSeconds: 1.4,
+  pointerDamping: 10,
+  flowRate: 0.032,
+  palette: [0x8adeff, 0xa6b8fa, 0x7865ed, 0xffa8e8, 0xbaacfa, 0x94eaff],
 };
 
-function createRibbonTexture() {
-  const data = new Float32Array(512 * 9 * 4);
-  const tangent = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  const binormal = new THREE.Vector3();
-  const zAxis = new THREE.Vector3(0, 0, 1);
-  for (let sheet = 0; sheet < 3; sheet++) {
-    const curve = new THREE.CatmullRomCurve3(
-      VISUAL.spine.map(([x, y, z], index) => {
-        const auxiliary =
-          sheet === 2
-            ? VISUAL.backdrop[index]
-            : sheet === 1
-              ? VISUAL.underlay[index - 4]
-              : undefined;
-        if (auxiliary) return new THREE.Vector3(auxiliary[0], auxiliary[1], auxiliary[2]);
-        const crest = Math.exp(-(((index - 5) / 1.35) ** 2));
-        return new THREE.Vector3(
-          x,
-          y + sheet * 0.095 * Math.cos(index * 1.15),
-          z - sheet * VISUAL.layerDepth + crest * (0.24 - sheet * 0.18),
+// One section every 5% of the frame. The fold and its open edge are heights
+// measured down from the top. Signed separation lets a veil turn over itself.
+const veils = [
+  {
+    // Front fold: a long blue trough, then the sharp violet return.
+    fold: [70, 60, 52, 47, 49, 58, 69, 76, 74, 67, 53, 39, 31, 34, 42, 54, 63, 56, 52, 41, 30],
+    edge: [86, 77, 75, 76, 78, 83, 85, 88, 93, 82, 80, 93, 86, 79, 78, 84, 93, 78, 69, 66, 43],
+    depth: [-2, 0, 2, 4, 5, 4, 3, 4, 6, 8, 9, 7, 4, 1, -1, -2, 0, 3, 4, 2, 0],
+    weight: [0, 9, 18, 38, 46, 40, 25, 7, 12, 21, 32, 69, 72, 22, 14, 34, 37, 40, 25, 18, 0],
+    lanes: 76,
+  },
+  {
+    // The back veil arches above the left opening and rolls over the summit.
+    fold: [60, 54, 50, 48, 46, 34, 30, 43, 58, 64, 49, 31, 19, 19, 32, 49, 61, 53, 52, 42, 30],
+    edge: [36, 33, 27, 21, 30, 19, 16, 12, 22, 48, 26, 13, 10, 12, 23, 40, 45, 27, 13, 9, 10],
+    depth: [-6, -7, -5, -3, -2, -3, -5, -7, -8, -6, -3, 1, 3, 2, 1, -2, -4, -5, -3, -2, -1],
+    weight: [0, 18, 26, 41, 18, 14, 18, 34, 70, 48, 36, 30, 34, 24, 32, 25, 26, 47, 45, 25, 0],
+    lanes: 52,
+  },
+  {
+    // A loose curtain behind the crossing, opening into a pink counter-fold.
+    fold: [61, 52, 48, 49, 56, 66, 71, 73, 70, 62, 58, 64, 68, 61, 56, 59, 63, 55, 52, 40, 29],
+    edge: [76, 78, 68, 57, 34, 21, 32, 31, 39, 35, 32, 30, 33, 42, 47, 49, 50, 44, 36, 27, 32],
+    depth: [-7, -6, -4, -2, -4, -6, -5, -2, 0, -2, -4, -5, -5, -2, 1, 3, 2, 0, -3, -6, -7],
+    weight: [0, 9, 12, 15, 27, 33, 43, 73, 91, 55, 30, 49, 36, 54, 56, 48, 37, 32, 31, 21, 0],
+    lanes: 46,
+  },
+  {
+    // Fine translucent skin between the two crests and the distant right arc.
+    fold: [70, 65, 56, 48, 52, 64, 73, 79, 81, 73, 61, 45, 32, 33, 43, 35, 33, 41, 49, 39, 29],
+    edge: [44, 42, 32, 26, 29, 46, 59, 71, 66, 61, 51, 26, 16, 19, 59, 69, 68, 64, 41, 26, 15],
+    depth: [0, 1, 0, -1, -3, -4, -4, -3, -2, 1, 2, 0, -2, -4, -5, -6, -7, -6, -5, -4, -3],
+    weight: [0, 12, 25, 31, 28, 26, 10, 8, 31, 68, 60, 48, 24, 12, 34, 29, 12, 8, 28, 21, 0],
+    lanes: 32,
+  },
+  {
+    // Narrow foreground silk twists up from the valley, then under the pink veil.
+    fold: [70, 61, 51, 47, 49, 58, 69, 76, 74, 65, 52, 31, 20, 20, 30, 51, 61, 56, 52, 40, 29],
+    edge: [76, 67, 58, 52, 60, 74, 85, 91, 96, 87, 69, 41, 28, 31, 53, 60, 70, 62, 48, 34, 24],
+    depth: [1, 2, 2, 4, 3, 4, 4, 6, 7, 8, 9, 8, 6, 5, 4, 3, 5, 5, 4, 1, 0],
+    weight: [0, 2, 9, 26, 33, 39, 31, 12, 33, 68, 84, 63, 45, 28, 34, 35, 38, 36, 18, 17, 0],
+    lanes: 42,
+  },
+];
+
+// The same five sheets settle into independent ridges. Coordinates use the
+// reference frame: the foot at 82% lines up with the top of the controls.
+const ridges = [
+  {
+    // Broad, blue-violet face dropping away below the central crest.
+    fold: [76, 73, 70, 71, 74, 77, 78, 77, 75, 71, 66, 65, 68, 73, 77, 79, 78, 76, 73, 67, 63],
+    edge: [80, 80, 82, 83, 83, 83, 83, 84, 85, 86, 85, 86, 85, 85, 85, 86, 87, 88, 86, 85, 80],
+    depth: [0, 1, 2, 3, 2, 1, 0, 1, 3, 5, 6, 5, 3, 1, 0, -1, 0, 1, 2, 3, 2],
+    weight: [7, 16, 41, 42, 35, 32, 21, 35, 63, 66, 65, 48, 42, 33, 25, 20, 18, 25, 33, 26, 9],
+  },
+  {
+    // Backlit spray at the summit and a low, blue shoulder on the left.
+    fold: [74, 72, 66, 63, 68, 74, 73, 71, 68, 65, 63, 61, 65, 70, 68, 69, 75, 74, 69, 64, 64],
+    edge: [60, 60, 65, 77, 79, 77, 74, 65, 59, 56, 56, 59, 62, 66, 67, 69, 74, 68, 58, 53, 59],
+    depth: [-4, -5, -5, -4, -3, -4, -5, -5, -4, -2, -1, -1, -2, -4, -4, -5, -6, -5, -4, -4, -3],
+    weight: [7, 13, 9, 15, 13, 7, 8, 22, 36, 36, 34, 14, 9, 12, 10, 7, 6, 10, 17, 17, 6],
+  },
+  {
+    // Counter-curve under the peak; opens into a pink fold just right of center.
+    fold: [76, 73, 71, 73, 76, 77, 76, 75, 75, 79, 78, 74, 71, 73, 77, 79, 78, 75, 73, 69, 65],
+    edge: [70, 65, 62, 66, 71, 68, 67, 66, 63, 60, 63, 71, 83, 84, 83, 80, 76, 68, 63, 62, 60],
+    depth: [-4, -3, -3, -2, -1, -2, -2, -3, -4, -3, -1, 1, 4, 5, 4, 3, 1, -1, -2, -3, -4],
+    weight: [6, 10, 13, 14, 15, 12, 31, 63, 55, 38, 34, 26, 77, 73, 43, 17, 11, 15, 17, 14, 7],
+  },
+  {
+    // Distant, pale undulations behind the denser folds.
+    fold: [75, 73, 68, 66, 64, 62, 65, 69, 67, 62, 60, 61, 60, 61, 67, 68, 65, 63, 66, 67, 65],
+    edge: [64, 68, 75, 78, 76, 73, 84, 86, 79, 73, 70, 73, 74, 76, 80, 82, 80, 77, 76, 79, 80],
+    depth: [-8, -7, -6, -6, -7, -7, -8, -7, -6, -6, -7, -8, -7, -5, -4, -5, -7, -7, -8, -7, -6],
+    weight: [4, 9, 9, 12, 10, 8, 24, 40, 35, 36, 29, 27, 27, 34, 69, 54, 21, 9, 13, 18, 10],
+  },
+  {
+    // Silken lip, with a light-catching edge sweeping across the blue trough.
+    fold: [76, 72, 70, 71, 74, 77, 78, 77, 74, 69, 63, 61, 64, 71, 77, 79, 78, 76, 73, 67, 63],
+    edge: [78, 76, 75, 76, 78, 81, 82, 82, 81, 76, 66, 65, 68, 75, 80, 82, 81, 80, 78, 75, 71],
+    depth: [1, 3, 5, 4, 3, 2, 2, 3, 5, 7, 8, 7, 6, 5, 5, 4, 3, 2, 3, 5, 5],
+    weight: [6, 19, 34, 32, 24, 23, 23, 41, 71, 80, 71, 55, 40, 38, 27, 19, 16, 19, 29, 29, 12],
+  },
+];
+
+function createRibbonTexture(profiles: typeof ridges) {
+  // Cubic interpolation of each rail at fixed horizontal intervals. Baking the
+  // sections once keeps spline evaluation off the animation path.
+  const samples = 512;
+  const data = new Uint16Array(samples * profiles.length * 4);
+  profiles.forEach(({ fold, edge, depth, weight }, row) => {
+    [fold, edge, depth, weight].forEach((rail, channel) => {
+      const last = rail.length - 1;
+      for (let i = 0; i < samples; i++) {
+        const x = (i * last) / (samples - 1);
+        const j = Math.min(last - 1, Math.floor(x));
+        const f = x - j;
+        const a = rail[Math.max(0, j - 1)];
+        const b = rail[j];
+        const c = rail[j + 1];
+        const d = rail[Math.min(last, j + 2)];
+        const slope = (c - a) / 2;
+        const bend = (2 * a - 5 * b + 4 * c - d) / 2;
+        const value = b + f * (slope + f * (bend + f * (c - b - slope - bend)));
+        data[(row * samples + i) * 4 + channel] = THREE.DataUtils.toHalfFloat(
+          value / (channel === 2 ? 10 : 100),
         );
-      }),
-      false,
-      'centripetal',
-    );
-    const shape = new THREE.CatmullRomCurve3(
-      VISUAL.spine.map(([, , , width, roll], index) => {
-        const auxiliary =
-          sheet === 2
-            ? VISUAL.backdrop[index]
-            : sheet === 1
-              ? VISUAL.underlay[index - 4]
-              : undefined;
-        return new THREE.Vector3(
-          index / 8,
-          (auxiliary?.[3] ?? width) * VISUAL.ribbonWidth * (1 - sheet * 0.15),
-          auxiliary?.[4] ??
-            roll + sheet * 0.65 + (sheet === 1 ? 0.55 * Math.exp(-(((index - 5) / 1.25) ** 2)) : 0),
-        );
-      }),
-      false,
-      'catmullrom',
-      0.5,
-    );
-    for (let i = 0; i < 512; i++) {
-      const t = i / 511;
-      const center = curve.getPoint(t);
-      const section = shape.getPoint(t);
-      curve.getTangent(t, tangent);
-      // Build the frame in the ribbon's wide physical proportions, not a square UV
-      // domain. Otherwise steep UV slopes turn the gauze into thin projected cords.
-      tangent.x *= VISUAL.frameAspect;
-      tangent.normalize();
-      normal.crossVectors(zAxis, tangent).normalize().applyAxisAngle(tangent, section.z);
-      binormal.crossVectors(tangent, normal).normalize();
-      normal.x /= VISUAL.frameAspect;
-      binormal.x /= VISUAL.frameAspect;
-      const write = (row: number, vector: THREE.Vector3, extra: number) => {
-        const offset = ((sheet * 3 + row) * 512 + i) * 4;
-        data.set([vector.x, vector.y, vector.z, extra], offset);
-      };
-      write(0, center, section.y);
-      const crest = Math.exp(-(((t - 0.62) / 0.15) ** 2));
-      write(1, normal, 0.16 + 0.11 * Math.sin(t * Math.PI) + crest * VISUAL.crestCurl);
-      write(2, binormal, 0);
-    }
-  }
-  const texture = new THREE.DataTexture(data, 512, 9, THREE.RGBAFormat, THREE.FloatType);
+      }
+    });
+  });
+  const texture = new THREE.DataTexture(
+    data,
+    samples,
+    profiles.length,
+    THREE.RGBAFormat,
+    THREE.HalfFloatType,
+  );
   texture.minFilter = texture.magFilter = THREE.LinearFilter;
   texture.needsUpdate = true;
   return texture;
+}
+
+const columns = 504;
+const lanes = veils.reduce((total, veil) => total + veil.lanes, 0);
+
+function createParticles() {
+  const positions = new Float32Array(columns * lanes * 3);
+  const grain = new Float32Array(columns * lanes);
+  let seed = 417;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  // Interleave columns across the whole length, so a shorter draw range still
+  // covers every veil. Small offsets retain the grain of woven strands.
+  let particle = 0;
+  for (let col = 0; col < columns; col++) {
+    // The stride is coprime to 504, so each column is visited exactly once.
+    const phase = ((col * 197) % columns) / columns;
+    veils.forEach((veil, sheet) => {
+      for (let row = 0; row < veil.lanes; row++) {
+        positions[particle * 3] = phase + ((random() - 0.5) * 0.57) / columns;
+        positions[particle * 3 + 1] = (row + 0.32 + random() * 0.36) / veil.lanes;
+        positions[particle * 3 + 2] = sheet;
+        grain[particle++] = random();
+      }
+    });
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('aGrain', new THREE.BufferAttribute(grain, 1));
+  return geometry;
 }
 
 export function createComposerScene(host: HTMLElement, container: HTMLElement, hasText: boolean) {
@@ -153,44 +181,16 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(VISUAL.fov, 1, 0.1, 20);
   camera.position.z = VISUAL.cameraDistance;
-  const texture = createRibbonTexture();
-  const seeds = new Float32Array(VISUAL.count * 4);
-  const filaments = new Float32Array(VISUAL.count);
-  let seed = 417;
-  const random = () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  for (let i = 0; i < VISUAL.count; i++) {
-    // Jittered surface sampling, never a spatial cloud or a visible row/column grid.
-    seeds.set([random(), random() * 2 - 1, i % 3, random()], i * 4);
-    // Two narrow, jittered surface bands supply silk grain without lines or a grid.
-    filaments[i] = i % 14 < 2 && i % 3 < 2 ? (i % 14) + 1 : 0;
-    if (i % 3 === 2 && i % 28 === 0) filaments[i] = 1;
-    if (i >= VISUAL.baseCount) {
-      // New samples stay inside the existing surface, away from its dense ridges.
-      seeds[i * 4 + 1] *= 0.72;
-      filaments[i] = 0;
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute(
-    'position',
-    new THREE.BufferAttribute(new Float32Array(VISUAL.count * 3), 3),
-  );
-  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
-  geometry.setAttribute('aFilament', new THREE.BufferAttribute(filaments, 1));
-  // Interleave one interior fill sample per eight original samples so the compact
-  // draw range also receives exactly 12.5% more particles, without moving old ones.
-  const order = new Uint32Array(VISUAL.count);
-  for (let i = 0; i < VISUAL.baseCount; i++) {
-    const slot = i + Math.floor(i / 8);
-    order[slot] = i;
-    if (i % 8 === 7) order[slot + 1] = VISUAL.baseCount + Math.floor(i / 8);
-  }
-  geometry.setIndex(new THREE.BufferAttribute(order, 1));
+  const texture = createRibbonTexture(veils);
+  const ridgeTexture = createRibbonTexture(ridges);
+  const textarea = container.querySelector('textarea');
+  const measure = document.createElement('canvas').getContext('2d');
+  const geometry = createParticles();
   const uniforms = {
     uRibbon: { value: texture },
+    uRidges: { value: ridgeTexture },
+    uRidgeFrame: { value: new THREE.Vector2() },
+    uTextFill: { value: 0 },
     uWorld: { value: new THREE.Vector2() },
     uDpr: { value: 1 },
     uTime: { value: 0 },
@@ -199,33 +199,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     uPointer: { value: new THREE.Vector3(0, 0, 0) },
     uVelocity: { value: new THREE.Vector2() },
     uPalette: { value: VISUAL.palette.map((color) => new THREE.Color(color)) },
-    uStyle: {
-      value: new THREE.Vector4(
-        VISUAL.pointSize,
-        VISUAL.pointSizeVariation,
-        VISUAL.opacity,
-        VISUAL.opacityVariation,
-      ),
-    },
-    uPointerEffect: {
-      value: new THREE.Vector3(
-        VISUAL.pointerRadiusSquared,
-        VISUAL.pointerLift,
-        VISUAL.pointerDepth,
-      ),
-    },
     uFlowRate: { value: VISUAL.flowRate },
-    uSettledOpacity: { value: VISUAL.settledOpacity },
-    uFilamentWidth: { value: VISUAL.filamentWidth },
-    uBackdropVisibility: { value: VISUAL.backdropVisibility },
-    uMaterialContrast: {
-      value: new THREE.Vector4(
-        VISUAL.foldVisibility,
-        VISUAL.edgeVisibility,
-        VISUAL.foldHighlight,
-        VISUAL.auxiliaryVisibility,
-      ),
-    },
   };
   const material = new THREE.ShaderMaterial({
     vertexShader,
@@ -245,6 +219,28 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   let validSize = false;
   let visible = true;
   let contextLost = false;
+  let textFill = 0;
+  // Only the last visible line can overlap the peak. Estimate wrapping on input
+  // and resize without changing the live field's height, selection or scroll.
+  function measureTextFill() {
+    if (!textarea || !measure) return;
+    if (textarea.scrollHeight > textarea.clientHeight) {
+      textFill = 1;
+      return;
+    }
+    const style = getComputedStyle(textarea);
+    measure.font = style.font;
+    measure.letterSpacing = style.letterSpacing;
+    const width =
+      textarea.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    let lines = 0;
+    for (const line of textarea.value.split('\n')) {
+      lines += Math.max(1, Math.ceil(measure.measureText(line).width / Math.max(width, 1)));
+    }
+    const remaining = textarea.clientHeight - lines * parseFloat(style.lineHeight);
+    textFill = 1 - THREE.MathUtils.smoothstep(remaining, 12, 32);
+  }
+
   const resize = () => {
     const { width, height } = host.getBoundingClientRect();
     validSize = width > 0 && height > 0;
@@ -257,7 +253,13 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(VISUAL.fov / 2)) * VISUAL.cameraDistance;
     uniforms.uWorld.value.set(halfHeight * camera.aspect, halfHeight);
     uniforms.uDpr.value = dpr;
-    geometry.setDrawRange(0, width < 600 ? VISUAL.compactCount : VISUAL.count);
+    // Anchor the foot just beyond the text area, including when the toolbar wraps.
+    const foot = textarea ? textarea.offsetTop + textarea.offsetHeight + 15 : height * 0.72;
+    const ridgeHeight = Math.min(68, foot * 0.38);
+    uniforms.uRidgeFrame.value.set(1 - (2 * foot) / height, (2 * ridgeHeight) / (height * 0.26));
+    measureTextFill();
+    const activeColumns = Math.round(columns * THREE.MathUtils.clamp(width / 1036, 0.36, 1));
+    geometry.setDrawRange(0, activeColumns * lanes);
     if (!document.hidden && visible && !contextLost) renderer.render(scene, camera);
   };
   let frame = 0;
@@ -265,6 +267,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
   let nextFrameAt = 0;
   let elapsed = 0;
   let targetMorph = hasText ? 1 : 0;
+  let morphVelocity = 0;
   let typing = 0;
   let disposed = false;
   // Development-only DOM diagnostics: no timers, React state or production telemetry.
@@ -283,11 +286,14 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     const x = (2 * (event.clientX - rect.left)) / rect.width - 1;
     const y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
     const delta = Math.max((event.timeStamp - lastPointerTime) / 1000, 0.016);
-    if (pointerTarget.z > 0)
+    if (pointerTarget.z < 0.02) {
+      uniforms.uPointer.value.set(x, y, 0);
+    } else {
       velocityTarget.set(
         THREE.MathUtils.clamp((x - pointerTarget.x) / delta, -1, 1),
         THREE.MathUtils.clamp((y - pointerTarget.y) / delta, -1, 1),
       );
+    }
     pointerTarget.set(x, y, 1);
     lastPointerTime = event.timeStamp;
   };
@@ -295,16 +301,48 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     pointerTarget.z = 0;
     velocityTarget.set(0, 0);
   };
-  const input = (event: Event) => {
-    if (event.target instanceof HTMLTextAreaElement) typing = 1;
-  };
   const canAnimate = () => !disposed && validSize && visible && !document.hidden && !contextLost;
   const schedule = () => {
     if (canAnimate() && !frame) frame = requestAnimationFrame(render);
   };
+  const input = (event: Event) => {
+    if (event.target !== textarea) return;
+    typing = 1;
+    measureTextFill();
+    schedule();
+  };
+
+  function advanceMorph(delta: number) {
+    typing *= Math.exp(-delta * 2.8);
+    uniforms.uTyping.value = THREE.MathUtils.damp(uniforms.uTyping.value, typing, 12, delta);
+    uniforms.uTextFill.value = THREE.MathUtils.damp(uniforms.uTextFill.value, textFill, 9, delta);
+    if (uniforms.uMorph.value === targetMorph) return;
+
+    // Keep position and momentum on reversal. Per-particle easing lives in GLSL.
+    const speed = targetMorph ? 1 / VISUAL.settleSeconds : -1 / VISUAL.riseSeconds;
+    morphVelocity = THREE.MathUtils.damp(morphVelocity, speed, 19, delta);
+    const progress = uniforms.uMorph.value + delta * morphVelocity;
+    uniforms.uMorph.value = THREE.MathUtils.clamp(progress, 0, 1);
+    if (uniforms.uMorph.value === targetMorph) morphVelocity = 0;
+  }
+
   function render(now: number) {
     frame = 0;
     if (!canAnimate()) return;
+    if (preference.matches) {
+      morphVelocity = 0;
+      uniforms.uMorph.value = targetMorph;
+      uniforms.uTextFill.value = textFill;
+      uniforms.uTyping.value = 0;
+      uniforms.uPointer.value.set(0, 0, 0);
+      uniforms.uVelocity.value.set(0, 0);
+      renderer.render(scene, camera);
+      if (import.meta.env.DEV) {
+        host.setAttribute('data-motion', 'reduced');
+        host.removeAttribute('data-performance');
+      }
+      return;
+    }
     if (now < nextFrameAt) {
       schedule();
       return;
@@ -314,21 +352,18 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
     const frameMs = now - (lastTime || now);
     const delta = Math.min(frameMs / 1000, 0.05);
     lastTime = now;
-    if (!preference.matches) elapsed += delta * VISUAL.flowSpeed;
+    elapsed += delta;
     uniforms.uTime.value = elapsed;
-    uniforms.uMorph.value = preference.matches
-      ? targetMorph
-      : THREE.MathUtils.damp(uniforms.uMorph.value, targetMorph, VISUAL.morphDamping, delta);
-    typing *= Math.exp(-delta * 2.8);
-    uniforms.uTyping.value = preference.matches ? 0 : typing;
+    advanceMorph(delta);
     const blend = 1 - Math.exp(-VISUAL.pointerDamping * delta);
     uniforms.uPointer.value.lerp(pointerTarget, blend);
     uniforms.uVelocity.value.lerp(velocityTarget, blend);
+    pointerTarget.z *= Math.exp(-delta * 1.9);
     velocityTarget.multiplyScalar(Math.exp(-delta * 5));
     const submitStart = import.meta.env.DEV ? performance.now() : 0;
     renderer.render(scene, camera);
     if (import.meta.env.DEV) recordFrame(now, frameMs, performance.now() - submitStart);
-    if (!preference.matches) schedule();
+    schedule();
   }
   // Keep diagnostic sorting and DOM writes out of the production render path.
   function recordFrame(now: number, frameMs: number, submitMs: number) {
@@ -372,10 +407,6 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
         'data-motion',
         !canAnimate() ? 'paused' : preference.matches ? 'reduced' : 'running',
       );
-    if (preference.matches) {
-      uniforms.uPointer.value.set(0, 0, 0);
-      uniforms.uVelocity.value.set(0, 0);
-    }
     schedule();
   };
   const observer = new ResizeObserver(() => {
@@ -431,6 +462,7 @@ export function createComposerScene(host: HTMLElement, container: HTMLElement, h
       geometry.dispose();
       material.dispose();
       texture.dispose();
+      ridgeTexture.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       renderer.domElement.remove();

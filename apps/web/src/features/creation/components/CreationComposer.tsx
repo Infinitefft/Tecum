@@ -10,9 +10,9 @@ import type { ImageGenerationOptions } from '@/service/im/protocol';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
 
+import { ComposerDecoration } from './ComposerDecoration/ComposerDecoration';
 import './CreationComposer.less';
 import { CreationParameters } from './CreationParameters';
-import { ComposerDecoration } from './ComposerDecoration/ComposerDecoration';
 
 export function CreationComposer({ threadId, initialOptions }: { threadId?: string; initialOptions?: ImageGenerationOptions }) {
   const containerRef = useRef<HTMLFormElement>(null);
@@ -23,6 +23,8 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   const ready = useIMStore((state) => !threadId || state.detailLoadStateByThread[threadId]?.status === 'ready');
   const busy = useIMStore((state) => threadId ? selectIsChatBusy(state, threadId) : false);
   const [prompt, setPrompt] = useState('');
+  const content = prompt.trim();
+  const hasText = content.length > 0;
   const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '2K', watermark: true });
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -39,8 +41,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const content = prompt.trim();
-    if (!content || locked.current || !isCurrent()) return;
+    if (!hasText || locked.current || !isCurrent()) return;
     if (!user) {
       setError('请先登录，再开始创作');
       return;
@@ -87,10 +88,10 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
     }
   }
 
-  const canSubmit = Boolean(prompt.trim()) && !sending && (!user || (connected && ready && !busy));
+  const canSubmit = hasText && !sending && (!user || (connected && ready && !busy));
   return (
     <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
-      <ComposerDecoration hasText={prompt.length > 0} containerRef={containerRef} />
+      <ComposerDecoration hasText={hasText} containerRef={containerRef} />
       <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
       <textarea id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'

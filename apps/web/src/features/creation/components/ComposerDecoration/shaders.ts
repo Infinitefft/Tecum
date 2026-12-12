@@ -1,5 +1,8 @@
 export const vertexShader = /* glsl */ `
   uniform sampler2D uRibbon;
+  uniform sampler2D uRidges;
+  uniform vec2 uRidgeFrame;
+  uniform float uTextFill;
   uniform vec2 uWorld;
   uniform float uDpr;
   uniform float uTime;
@@ -8,111 +11,151 @@ export const vertexShader = /* glsl */ `
   uniform vec3 uPointer;
   uniform vec2 uVelocity;
   uniform vec3 uPalette[6];
-  uniform vec4 uStyle;
-  uniform vec3 uPointerEffect;
   uniform float uFlowRate;
-  uniform float uSettledOpacity;
-  uniform float uFilamentWidth;
-  uniform float uBackdropVisibility;
-  // Fold visibility, peripheral visibility, fold highlight, auxiliary visibility.
-  uniform vec4 uMaterialContrast;
-  attribute vec4 aSeed;
-  attribute float aFilament;
+  attribute float aGrain;
   varying vec3 vColor;
   varying float vAlpha;
+  varying vec2 vFiber;
 
-  vec4 ribbonSample(float t, float row) {
-    return texture2D(uRibbon, vec2((t * 511.0 + 0.5) / 512.0, (row + 0.5) / 9.0));
+  float bell(float x) { return exp(-x * x); }
+
+  vec3 dye(float t) {
+    vec3 color = mix(uPalette[0], uPalette[1], smoothstep(0.11, 0.25, t));
+    color = mix(color, uPalette[2], smoothstep(0.400, 0.525, t));
+    color = mix(color, uPalette[3], smoothstep(0.53, 0.657, t));
+    color = mix(color, uPalette[4], smoothstep(0.71, 0.83, t));
+    return mix(color, uPalette[5], smoothstep(0.81, 0.94, t));
   }
 
   void main() {
-    float t = fract(aSeed.x + uTime * uFlowRate * (1.0 - aSeed.z * 0.12));
-    // A mild monotonic warp keeps slightly more samples in the left-hand opening.
-    t = mix(t, t * t, 0.08);
-    float morph = smoothstep(0.0, 1.0, uMorph);
-    float filament = step(0.5, aFilament) * (1.0 - morph);
-    float band = mix(-0.28, 0.44, step(1.5, aFilament));
-    band += 0.035 * sin(t * 8.0 + aSeed.z * 0.7);
-    // A fine core and softer shoulders, rather than an equally dense flat stripe.
-    float fiberOffset = sign(aSeed.y) * pow(abs(aSeed.y), 1.45) * uFilamentWidth * 1.35;
-    float w = mix(aSeed.y, band + fiberOffset, filament);
-    float body = sign(w) * pow(abs(w), 1.12);
-    w = mix(w, body, (1.0 - filament) * (1.0 - morph));
-    float sheet = aSeed.z;
-    vec4 spine = ribbonSample(t, sheet * 3.0);
-    vec4 normal = ribbonSample(t, sheet * 3.0 + 1.0);
-    vec4 binormal = ribbonSample(t, sheet * 3.0 + 2.0);
-    // A rolled, cupped cross-section gives the sheet a front, back and folding edge.
-    vec3 p = spine.xyz + normal.xyz * w * spine.w
-      + binormal.xyz * (w * w - 0.35) * normal.w;
-    p += binormal.xyz * sin(t * 19.0 + w * 3.0 - uTime * 0.65) * 0.018;
-    // The same particle IDs settle onto three receding ridges, with a broad depth axis.
-    float x = t * 2.08 - 1.04;
-    float ridge = 0.36 * exp(-pow((x + 0.50 + sheet * 0.10) / 0.24, 2.0))
-      + 0.50 * exp(-pow((x - 0.16 + sheet * 0.07) / 0.31, 2.0))
-      + 0.29 * exp(-pow((x - 0.77) / 0.20, 2.0));
-    vec3 mountain = vec3(x, -0.65 + ridge - sheet * 0.070 - (w + 1.0) * 0.065,
-      w * 0.48 - sheet * 0.40);
-    mountain.y += sin(t * 24.0 + w * 3.0 - uTime * 0.35) * 0.012;
-    p = mix(p, mountain, morph);
-    // Briefly loosen the weave in transit, rather than fading between two systems.
-    p.y += sin(morph * 3.141593) * (aSeed.w - 0.5) * 0.18;
-    p.z += sin(morph * 3.141593) * (aSeed.w - 0.5) * 0.28;
-    p.y -= morph * uTyping * 0.035;
-    vec2 distanceToPointer = p.xy - uPointer.xy;
-    distanceToPointer.x *= uWorld.x / uWorld.y;
-    float influence = exp(-dot(distanceToPointer, distanceToPointer) / uPointerEffect.x) * uPointer.z;
-    // A tangential lift and depth bend: never radially evacuate a circular hole.
-    p += vec3(0.025 + uVelocity.x * 0.06, uPointerEffect.y + uVelocity.y * 0.08, uPointerEffect.z)
+    // position stores material coordinates (length, width, veil) before projection.
+    float sheet = position.z;
+    float grain = aGrain;
+    float w = position.y;
+    // Offset neighboring sheets and strands without shifting either endpoint.
+    float delay = 0.082 * sin(position.x * 6.283185 + 1.1 * sheet) + 0.052 * (grain - 0.5);
+    float morph = smoothstep(0.0, 1.0, uMorph + delay * uMorph * (1.0 - uMorph) * 4.0);
+    float speed = 1.0 - 0.075 * sheet;
+    float drift = 0.024 * sin(4.0 * w + sheet + 0.34 * uTime) + 0.025 * w;
+    float t = fract(position.x + uTime * uFlowRate * speed + drift);
+    vec2 size = vec2(textureSize(uRibbon, 0));
+    vec2 uv = (vec2((size.x - 1.0) * t, sheet) + 0.5) / size;
+    vec4 rail = texture2D(uRibbon, uv);
+
+    // A rolled cross-section travels from the tight fold towards the loose hem.
+    // Project the spine onto its guide and let depth fan out the free edge.
+    float phase = 15.0 * t - 0.64 * uTime + sheet * 2.3;
+    float curl = sin(phase + w * 2.1);
+    float silk = step(3.5, sheet);
+    float span = mix(w * w, w, mix(0.24, 0.73, silk));
+    float softness = 1.0 - smoothstep(0.02, 0.12, abs(rail.x - rail.y));
+    float height = mix(rail.x, rail.y, span);
+    float breeze = 0.009 * sin(13.0 * t - 0.89 * uTime);
+    float y = height + breeze + 0.007 * curl + 0.002 * sin(26.0 * w + phase * 2.0);
+    float x = 2.0 * t - 1.0;
+    // A tall mobile composer leaves two lines for copy and a wrapping toolbar.
+    float aspect = uWorld.x / uWorld.y;
+    float compact = 1.0 - smoothstep(1.5, 4.3, aspect);
+    float amplitude = 1.0 - 0.46 * compact;
+    float roll = w * (0.27 + 0.08 * sin(phase * 0.57)) * cos(t * 10.0 + sheet);
+    float z = rail.z + roll;
+    vec2 guide = vec2(x, (1.0 - 2.0 * y) * amplitude);
+    vec3 p = vec3(guide * (1.0 - rail.z / cameraPosition.z), z);
+    p.x += w * 0.022 * sin(phase * 0.65) + (grain - 0.5) * 0.0012;
+    float fray = mix(0.010, 0.13, softness) + 0.066 * span;
+    fray *= 1.0 - 0.78 * silk;
+    p.y += (grain - 0.5) * fray;
+    p.x += span * (grain - 0.5) * 0.004;
+    if (sheet > 0.5 && sheet < 3.5) {
+      // Vary the loose fibers without roughening the front crease.
+      p.y += sin(32.0 * w + phase) * 0.009 + (grain - 0.5) * 0.025;
+    }
+
+    float ridgeSlope = 0.0;
+    float ridgeOpacity = 0.0;
+    float highlight = 0.0;
+    if (morph > 0.0) {
+      vec4 ridge = texture2D(uRidges, uv);
+      vec2 next = texture2D(uRidges, uv + vec2(0.004, 0.0)).xy;
+      float across = mix(w * w, w, 0.27 + 0.40 * silk);
+      float crest = mix(ridge.x, ridge.y, across);
+      float amplitudeY = uRidgeFrame.y * (1.0 - 0.55 * uTextFill);
+      ridgeSlope = (mix(next.x, next.y, across) - crest) * amplitudeY / 0.008;
+      float ripple = 0.004 * sin(13.0 * t - 0.56 * uTime)
+        + 0.002 * sin(phase + 9.0 * w) + 0.005 * uTyping;
+      float fringe = (grain - 0.5) * (0.006 + 0.025 * across) * (1.0 - 0.81 * silk);
+      if (sheet == 2.0) fringe += (grain - 0.5) * 0.044 * bell((t - 0.36) / 0.08);
+      float level = uRidgeFrame.x + (0.82 - crest + fringe - ripple) * amplitudeY;
+      // A wrapped mobile toolbar leaves an extra gap below the last line.
+      level -= 0.09 * compact * uTextFill;
+      float bend = (w - 0.10) * 0.19 * sin(9.0 * t + sheet);
+      vec3 mountain = vec3(vec2(x, level) * (1.0 - ridge.z / cameraPosition.z), ridge.z + bend);
+      mountain.x += 0.012 * w * sin(phase * 0.55) + 0.0012 * (grain - 0.5);
+      // A narrow glint travels along the lip and catches the veils behind it.
+      float lip = texture2D(uRidges, vec2(uv.x, 4.5 / size.y)).x;
+      float front = texture2D(uRidges, vec2(uv.x, 0.5 / size.y)).x;
+      highlight = max(bell((crest - lip - fringe) / 0.004),
+        bell((crest - front - fringe) / 0.0035));
+      p = mix(p, mountain, morph);
+
+      // Curl gently on the way down or up. Zero displacement at both ends.
+      float transit = 4.0 * morph * (1.0 - morph);
+      p.x += transit * 0.027 * sin(phase + 2.0 * w);
+      p.yz += transit * vec2(0.048 * curl, 0.20 * (w - 0.5));
+      ridgeOpacity = ridge.w * (0.45 + 0.17 * grain) * (1.0 - smoothstep(0.75, 1.12, w));
+      ridgeOpacity *= 1.0 - 0.57 * uTextFill;
+      if (sheet == 2.0) ridgeOpacity *= 1.0 + 0.55 * bell((t - 0.59) / 0.08) * bell(w / 0.25);
+      if (sheet == 0.0) ridgeOpacity *= 1.0 - 0.33 * bell((t - 0.51) / 0.10) * across;
+    }
+
+    vec2 distanceToPointer = p.xy / (1.0 - p.z / cameraPosition.z) - uPointer.xy;
+    distanceToPointer.x *= aspect;
+    float influence = exp(-dot(distanceToPointer, distanceToPointer) / 0.42) * uPointer.z;
+    // Lift the fabric in the drag direction, preserving the local weave.
+    p += vec3(0.033 * uVelocity.x, 0.19 + 0.16 * uVelocity.y, 0.19)
       * influence * mix(1.0, 0.38, morph);
     p.xy *= uWorld;
     vec4 view = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * view;
-    gl_PointSize = clamp((uStyle.x + aSeed.w * uStyle.y) * uDpr * 6.0 / -view.z, 0.8, 3.5);
-
-    // sRGB hex stops are converted to Linear-sRGB by THREE.Color, interpolated
-    // here, then converted once to output sRGB in the fragment shader.
-    vec3 col = mix(uPalette[0], uPalette[1], smoothstep(0.0, 0.25, t));
-    col = mix(col, uPalette[2], smoothstep(0.25, 0.48, t));
-    col = mix(col, uPalette[3], smoothstep(0.48, 0.69, t));
-    col = mix(col, uPalette[4], smoothstep(0.69, 0.84, t));
-    col = mix(col, uPalette[5], smoothstep(0.84, 1.0, t));
-    // Material weighting only: every particle keeps its existing position and path.
-    float interior = 1.0 - smoothstep(0.38, 1.0, abs(w));
-    float foldCore = exp(-pow((w - band) / 0.085, 2.0));
-    float crossing = exp(-pow((t - 0.64) / 0.14, 2.0)) * interior;
-    float crease = clamp(filament + foldCore * 0.45 + crossing * 0.22, 0.0, 1.0) * (1.0 - morph);
-    vec3 surfaceNormal = normalize(binormal.xyz - normal.xyz * (2.0 * w * normal.w / max(spine.w, 0.01)));
-    float faceLight = mix(0.015, 0.05, abs(surfaceNormal.z));
-    vec3 pigment = mix(col, vec3(1.0), faceLight + crease * uMaterialContrast.z);
-    // Keep distant sheets paler and the outermost particles airy.
-    vColor = mix(pigment, vec3(1.0), sheet * 0.045 + (1.0 - interior) * 0.035);
-    float start = smoothstep(0.0, 0.075, t);
-    float tail = 1.0 - smoothstep(mix(0.84, 0.94, filament), 1.0, t);
-    float edge = start * tail;
-    float gauze = 0.58 + 0.42 * pow(abs(w), 1.8);
-    float layers = mix(exp(-sheet * 0.46), 1.0 - sheet * 0.16, morph);
-    float leftBackdrop = step(1.5, sheet) * (1.0 - smoothstep(0.48, 0.66, t)) * (1.0 - morph);
-    layers *= mix(1.0, uBackdropVisibility, leftBackdrop);
-    layers *= mix(1.0, uMaterialContrast.w, step(0.5, sheet) * (1.0 - morph));
-    layers *= 1.0 - smoothstep(0.80, 0.98, t) * step(0.5, sheet) * (1.0 - morph);
-    float foreground = 1.0 + 0.20 * (1.0 - step(0.5, sheet)) * (1.0 - morph);
-    float weave = 1.0 + filament * 0.55;
-    float perimeter = mix(1.0, 0.78, smoothstep(0.55, 1.0, abs(w)) * (1.0 - morph));
-    float materialDensity = mix(uMaterialContrast.y, 1.10, interior) + crease * uMaterialContrast.x;
-    materialDensity = mix(materialDensity, 1.0, morph);
-    float opening = 1.0 + 0.15 * exp(-pow((t - 0.14) / 0.14, 2.0)) * (1.0 - morph);
-    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * layers * weave * opening * foreground * perimeter * materialDensity
-      * mix(1.0, uSettledOpacity, morph) * (1.0 - uTyping * morph * 0.16);
+    // Align the foreground threads with the local projected slope.
+    float rim = 1.0 - smoothstep(0.0, 0.48, w);
+    float stretch = max(silk, 0.60 * rim);
+    stretch = mix(stretch, max(stretch, 0.96 - 0.92 * span), morph);
+    vFiber = vec2(0.0);
+    if (stretch > 0.0) {
+      vec2 next = texture2D(uRibbon, uv + vec2(0.004, 0.0)).xy;
+      float slope = (mix(next.x, next.y, span) - height) * amplitude / 0.004;
+      slope = mix(slope, ridgeSlope, morph);
+      vFiber = stretch * normalize(vec2(-slope * uWorld.y, uWorld.x));
+    }
+    float diameter = (1.58 + grain * 0.55 + span * 0.18) * (1.0 + stretch * 0.66);
+    gl_PointSize = clamp(diameter * uDpr * cameraPosition.z / -view.z, 1.0, 7.0);
+    float sheen = silk * bell((w - 0.035) * 12.0);
+    vColor = mix(dye(t), vec3(1.0), 0.055 + span * 0.105 + 0.91 * sheen);
+    float fade = smoothstep(0.016, 0.116, t) * (1.0 - smoothstep(0.953, 1.0, t));
+    float opacity = rail.w * (0.44 + 0.34 * grain + 0.10 * rim) * (1.0 - smoothstep(0.82, 1.16, w));
+    // The counter-fold dissolves above the valley and sharpens into the pink hem.
+    if (sheet == 2.0) opacity *= 1.0 - 0.83 * rim * bell((t - 0.34) / 0.104);
+    if (morph > 0.0) {
+      float tint = t + 0.063 * bell((t - 0.43) / 0.162);
+      vec3 pigment = mix(dye(tint), vec3(1.0), 0.018 + 0.072 * span + 0.92 * max(sheen, highlight));
+      vColor = mix(vColor, pigment, morph);
+      float endFade = smoothstep(0.0, 0.024, t) * (1.0 - smoothstep(0.975, 1.0, t));
+      fade = mix(fade, endFade, morph);
+    }
+    vAlpha = fade * mix(opacity, ridgeOpacity, morph) * (1.0 - compact * 0.44);
   }
 `;
 
 export const fragmentShader = /* glsl */ `
   varying vec3 vColor;
   varying float vAlpha;
+  varying vec2 vFiber;
   void main() {
-    float radius = length(gl_PointCoord - 0.5) * 2.0;
-    float alpha = (1.0 - smoothstep(0.32, 1.0, radius)) * vAlpha;
+    vec2 xy = (gl_PointCoord - 0.5) * 2.0;
+    float across = dot(xy, vFiber);
+    float radius = sqrt(dot(xy, xy) + 3.65 * across * across);
+    float alpha = (1.0 - smoothstep(0.12, 1.0, radius)) * vAlpha;
     if (alpha < 0.005) discard;
     gl_FragColor = vec4(vColor, alpha);
     #include <colorspace_fragment>
