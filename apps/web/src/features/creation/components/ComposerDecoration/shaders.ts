@@ -1,0 +1,85 @@
+export const vertexShader = /* glsl */ `
+  uniform sampler2D uRibbon;
+  uniform vec2 uWorld;
+  uniform float uDpr;
+  uniform float uTime;
+  uniform float uMorph;
+  uniform float uTyping;
+  uniform vec3 uPointer;
+  uniform vec2 uVelocity;
+  uniform vec3 uPalette[4];
+  uniform vec4 uStyle;
+  uniform vec3 uPointerEffect;
+  uniform float uFlowRate;
+  uniform float uSettledOpacity;
+  attribute vec4 aSeed;
+  varying vec3 vColor;
+  varying float vAlpha;
+
+  vec4 ribbonSample(float t, float row) {
+    return texture2D(uRibbon, vec2((t * 511.0 + 0.5) / 512.0, (row + 0.5) / 9.0));
+  }
+
+  void main() {
+    float t = fract(aSeed.x + uTime * uFlowRate * (1.0 - aSeed.z * 0.12));
+    float w = aSeed.y;
+    float sheet = aSeed.z;
+    vec4 spine = ribbonSample(t, sheet * 3.0);
+    vec4 normal = ribbonSample(t, sheet * 3.0 + 1.0);
+    vec4 binormal = ribbonSample(t, sheet * 3.0 + 2.0);
+    // A rolled, cupped cross-section gives the sheet a front, back and folding edge.
+    vec3 p = spine.xyz + normal.xyz * w * spine.w
+      + binormal.xyz * (w * w - 0.35) * normal.w;
+    p += binormal.xyz * sin(t * 19.0 + w * 3.0 - uTime * 0.65) * 0.018;
+    // The same particle IDs settle onto three receding ridges, with a broad depth axis.
+    float x = t * 2.08 - 1.04;
+    float ridge = 0.36 * exp(-pow((x + 0.50 + sheet * 0.10) / 0.24, 2.0))
+      + 0.50 * exp(-pow((x - 0.16 + sheet * 0.07) / 0.31, 2.0))
+      + 0.29 * exp(-pow((x - 0.77) / 0.20, 2.0));
+    vec3 mountain = vec3(x, -0.65 + ridge - sheet * 0.070 - (w + 1.0) * 0.065,
+      w * 0.48 - sheet * 0.40);
+    mountain.y += sin(t * 24.0 + w * 3.0 - uTime * 0.35) * 0.012;
+    float morph = smoothstep(0.0, 1.0, uMorph);
+    p = mix(p, mountain, morph);
+    // Briefly loosen the weave in transit, rather than fading between two systems.
+    p.y += sin(morph * 3.141593) * (aSeed.w - 0.5) * 0.18;
+    p.z += sin(morph * 3.141593) * (aSeed.w - 0.5) * 0.28;
+    p.y -= morph * uTyping * 0.035;
+    vec2 distanceToPointer = p.xy - uPointer.xy;
+    distanceToPointer.x *= uWorld.x / uWorld.y;
+    float influence = exp(-dot(distanceToPointer, distanceToPointer) / uPointerEffect.x) * uPointer.z;
+    // A tangential lift and depth bend: never radially evacuate a circular hole.
+    p += vec3(0.025 + uVelocity.x * 0.06, uPointerEffect.y + uVelocity.y * 0.08, uPointerEffect.z)
+      * influence * mix(1.0, 0.38, morph);
+    p.xy *= uWorld;
+    vec4 view = modelViewMatrix * vec4(p, 1.0);
+    gl_Position = projectionMatrix * view;
+    gl_PointSize = clamp((uStyle.x + aSeed.w * uStyle.y) * uDpr * 6.0 / -view.z, 0.8, 3.5);
+
+    vec3 cyan = uPalette[0];
+    vec3 blue = uPalette[1];
+    vec3 violet = uPalette[2];
+    vec3 pink = uPalette[3];
+    vec3 col = mix(cyan, blue, smoothstep(0.05, 0.38, t));
+    col = mix(col, violet, smoothstep(0.40, 0.60, t));
+    col = mix(col, pink, smoothstep(0.58, 0.72, t));
+    col = mix(col, cyan, smoothstep(0.77, 0.99, t));
+    vColor = col;
+    float edge = smoothstep(0.0, 0.10, t) * (1.0 - smoothstep(0.90, 1.0, t));
+    float gauze = 0.58 + 0.42 * pow(abs(w), 1.8);
+    vAlpha = edge * gauze * (uStyle.z + aSeed.w * uStyle.w) * (1.0 - sheet * 0.16)
+      * mix(1.0, uSettledOpacity, morph) * (1.0 - uTyping * morph * 0.16);
+  }
+`;
+
+export const fragmentShader = /* glsl */ `
+  varying vec3 vColor;
+  varying float vAlpha;
+  void main() {
+    float radius = length(gl_PointCoord - 0.5) * 2.0;
+    float alpha = (1.0 - smoothstep(0.32, 1.0, radius)) * vAlpha;
+    if (alpha < 0.005) discard;
+    gl_FragColor = vec4(vColor, alpha);
+    #include <colorspace_fragment>
+  }
+`;

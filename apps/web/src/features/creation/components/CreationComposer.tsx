@@ -12,8 +12,10 @@ import { useIMStore } from '@/store/im-store';
 
 import './CreationComposer.less';
 import { CreationParameters } from './CreationParameters';
+import { ComposerDecoration } from './ComposerDecoration/ComposerDecoration';
 
 export function CreationComposer({ threadId, initialOptions }: { threadId?: string; initialOptions?: ImageGenerationOptions }) {
+  const containerRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const user = useAuthStore((state) => state.user);
@@ -87,7 +89,8 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
 
   const canSubmit = Boolean(prompt.trim()) && !sending && (!user || (connected && ready && !busy));
   return (
-    <form className='creation-composer' onSubmit={(event) => { void submit(event); }}>
+    <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
+      <ComposerDecoration hasText={prompt.length > 0} containerRef={containerRef} />
       <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
       <textarea id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'

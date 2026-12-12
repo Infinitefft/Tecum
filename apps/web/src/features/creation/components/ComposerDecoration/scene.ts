@@ -1,0 +1,360 @@
+import * as THREE from 'three';
+
+import { fragmentShader, vertexShader } from './shaders';
+
+// Normalized composition coordinates. Keep visual tuning independent of business state.
+const VISUAL = {
+  count: 84000,
+  compactCount: 36000,
+  maxDpr: 1.6,
+  cameraDistance: 6,
+  fov: 30,
+  fps: 45,
+  flowSpeed: 1,
+  morphDamping: 2.0,
+  pointerDamping: 6,
+  ribbonWidth: 1.7,
+  frameAspect: 5.8,
+  flowRate: 0.017,
+  palette: [0x50c8ea, 0x8490e2, 0xaf76e2, 0xee99d7],
+  pointSize: 0.95,
+  pointSizeVariation: 0.8,
+  opacity: 0.34,
+  opacityVariation: 0.3,
+  settledOpacity: 0.48,
+  pointerRadiusSquared: 0.35,
+  pointerLift: 0.14,
+  pointerDepth: 0.32,
+  // Each control point is [horizontal, vertical, depth, half-width, roll].
+  spine: [
+    [-1.04, -0.12, -0.1, 0.12, -0.5],
+    [-0.76, 0.02, 0.2, 0.25, 0.3],
+    [-0.48, -0.2, -0.3, 0.33, 1.25],
+    [-0.22, -0.57, 0.15, 0.21, 2.1],
+    [0.02, -0.2, 0.6, 0.3, 3.3],
+    [0.24, 0.42, 0.05, 0.42, 4.0],
+    [0.46, 0.18, -0.45, 0.35, 5.25],
+    [0.69, -0.16, 0.2, 0.24, 6.1],
+    [1.04, 0.3, -0.05, 0.22, 6.8],
+  ],
+};
+
+function createRibbonTexture() {
+  const data = new Float32Array(512 * 9 * 4);
+  const tangent = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const binormal = new THREE.Vector3();
+  const zAxis = new THREE.Vector3(0, 0, 1);
+  for (let sheet = 0; sheet < 3; sheet++) {
+    const curve = new THREE.CatmullRomCurve3(
+      VISUAL.spine.map(
+        ([x, y, z], index) =>
+          new THREE.Vector3(x, y + sheet * 0.095 * Math.cos(index * 1.15), z - sheet * 0.29),
+      ),
+      false,
+      'centripetal',
+    );
+    const shape = new THREE.CatmullRomCurve3(
+      VISUAL.spine.map(
+        ([, , , width, roll], index) =>
+          new THREE.Vector3(
+            index / 8,
+            width * VISUAL.ribbonWidth * (1 - sheet * 0.15),
+            roll + sheet * 0.65,
+          ),
+      ),
+      false,
+      'catmullrom',
+      0.5,
+    );
+    for (let i = 0; i < 512; i++) {
+      const t = i / 511;
+      const center = curve.getPoint(t);
+      const section = shape.getPoint(t);
+      curve.getTangent(t, tangent);
+      // Build the frame in the ribbon's wide physical proportions, not a square UV
+      // domain. Otherwise steep UV slopes turn the gauze into thin projected cords.
+      tangent.x *= VISUAL.frameAspect;
+      tangent.normalize();
+      normal.crossVectors(zAxis, tangent).normalize().applyAxisAngle(tangent, section.z);
+      binormal.crossVectors(tangent, normal).normalize();
+      normal.x /= VISUAL.frameAspect;
+      binormal.x /= VISUAL.frameAspect;
+      const write = (row: number, vector: THREE.Vector3, extra: number) => {
+        const offset = ((sheet * 3 + row) * 512 + i) * 4;
+        data.set([vector.x, vector.y, vector.z, extra], offset);
+      };
+      write(0, center, section.y);
+      write(1, normal, 0.16 + 0.11 * Math.sin(t * Math.PI));
+      write(2, binormal, 0);
+    }
+  }
+  const texture = new THREE.DataTexture(data, 512, 9, THREE.RGBAFormat, THREE.FloatType);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export function createComposerScene(host: HTMLElement, container: HTMLElement, hasText: boolean) {
+  const renderer = new THREE.WebGLRenderer({
+    alpha: true,
+    antialias: false,
+    powerPreference: 'low-power',
+  });
+  renderer.setClearColor(0xffffff, 0);
+  host.appendChild(renderer.domElement);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(VISUAL.fov, 1, 0.1, 20);
+  camera.position.z = VISUAL.cameraDistance;
+  const texture = createRibbonTexture();
+  const seeds = new Float32Array(VISUAL.count * 4);
+  let seed = 417;
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < VISUAL.count; i++) {
+    // Jittered surface sampling, never a spatial cloud or a visible row/column grid.
+    seeds.set([random(), random() * 2 - 1, i % 3, random()], i * 4);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute(
+    'position',
+    new THREE.BufferAttribute(new Float32Array(VISUAL.count * 3), 3),
+  );
+  geometry.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 4));
+  const uniforms = {
+    uRibbon: { value: texture },
+    uWorld: { value: new THREE.Vector2() },
+    uDpr: { value: 1 },
+    uTime: { value: 0 },
+    uMorph: { value: hasText ? 1 : 0 },
+    uTyping: { value: 0 },
+    uPointer: { value: new THREE.Vector3(0, 0, 0) },
+    uVelocity: { value: new THREE.Vector2() },
+    uPalette: { value: VISUAL.palette.map((color) => new THREE.Color(color)) },
+    uStyle: {
+      value: new THREE.Vector4(
+        VISUAL.pointSize,
+        VISUAL.pointSizeVariation,
+        VISUAL.opacity,
+        VISUAL.opacityVariation,
+      ),
+    },
+    uPointerEffect: {
+      value: new THREE.Vector3(
+        VISUAL.pointerRadiusSquared,
+        VISUAL.pointerLift,
+        VISUAL.pointerDepth,
+      ),
+    },
+    uFlowRate: { value: VISUAL.flowRate },
+    uSettledOpacity: { value: VISUAL.settledOpacity },
+  };
+  const material = new THREE.ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    transparent: true,
+    depthWrite: false,
+    depthTest: false,
+    uniforms,
+  });
+  const points = new THREE.Points(geometry, material);
+  // Positions are constructed on the GPU, so CPU bounds do not represent the surface.
+  points.frustumCulled = false;
+  scene.add(points);
+  let validSize = false;
+  let visible = true;
+  let contextLost = false;
+  const resize = () => {
+    const { width, height } = host.getBoundingClientRect();
+    validSize = width > 0 && height > 0;
+    if (!validSize) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, VISUAL.maxDpr);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(width, height);
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(VISUAL.fov / 2)) * VISUAL.cameraDistance;
+    uniforms.uWorld.value.set(halfHeight * camera.aspect, halfHeight);
+    uniforms.uDpr.value = dpr;
+    geometry.setDrawRange(0, width < 600 ? VISUAL.compactCount : VISUAL.count);
+    if (!document.hidden && visible && !contextLost) renderer.render(scene, camera);
+  };
+  let frame = 0;
+  let lastTime = 0;
+  let nextFrameAt = 0;
+  let elapsed = 0;
+  let targetMorph = hasText ? 1 : 0;
+  let typing = 0;
+  let disposed = false;
+  // Development-only DOM diagnostics: no timers, React state or production telemetry.
+  let sampleStart = 0;
+  let sampleFrames = 0;
+  let sampleSubmitMs = 0;
+  let sampleIntervals: number[] = [];
+  const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const pointerTarget = new THREE.Vector3();
+  const velocityTarget = new THREE.Vector2();
+  let lastPointerTime = 0;
+  const move = (event: PointerEvent) => {
+    if (event.pointerType === 'touch' || preference.matches) return;
+    const rect = host.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const x = (2 * (event.clientX - rect.left)) / rect.width - 1;
+    const y = 1 - (2 * (event.clientY - rect.top)) / rect.height;
+    const delta = Math.max((event.timeStamp - lastPointerTime) / 1000, 0.016);
+    if (pointerTarget.z > 0)
+      velocityTarget.set(
+        THREE.MathUtils.clamp((x - pointerTarget.x) / delta, -1, 1),
+        THREE.MathUtils.clamp((y - pointerTarget.y) / delta, -1, 1),
+      );
+    pointerTarget.set(x, y, 1);
+    lastPointerTime = event.timeStamp;
+  };
+  const leave = () => {
+    pointerTarget.z = 0;
+    velocityTarget.set(0, 0);
+  };
+  const input = (event: Event) => {
+    if (event.target instanceof HTMLTextAreaElement) typing = 1;
+  };
+  const canAnimate = () => !disposed && validSize && visible && !document.hidden && !contextLost;
+  const schedule = () => {
+    if (canAnimate() && !frame) frame = requestAnimationFrame(render);
+  };
+  function render(now: number) {
+    frame = 0;
+    if (!canAnimate()) return;
+    if (now < nextFrameAt) {
+      schedule();
+      return;
+    }
+    const interval = 1000 / VISUAL.fps;
+    nextFrameAt = now + interval - ((now - nextFrameAt) % interval);
+    const frameMs = now - (lastTime || now);
+    const delta = Math.min(frameMs / 1000, 0.05);
+    lastTime = now;
+    if (!preference.matches) elapsed += delta * VISUAL.flowSpeed;
+    uniforms.uTime.value = elapsed;
+    uniforms.uMorph.value = preference.matches
+      ? targetMorph
+      : THREE.MathUtils.damp(uniforms.uMorph.value, targetMorph, VISUAL.morphDamping, delta);
+    typing *= Math.exp(-delta * 2.8);
+    uniforms.uTyping.value = preference.matches ? 0 : typing;
+    const blend = 1 - Math.exp(-VISUAL.pointerDamping * delta);
+    uniforms.uPointer.value.lerp(pointerTarget, blend);
+    uniforms.uVelocity.value.lerp(velocityTarget, blend);
+    velocityTarget.multiplyScalar(Math.exp(-delta * 5));
+    const submitStart = import.meta.env.DEV ? performance.now() : 0;
+    renderer.render(scene, camera);
+    if (import.meta.env.DEV) recordFrame(now, frameMs, performance.now() - submitStart);
+    if (!preference.matches) schedule();
+  }
+  // Keep diagnostic sorting and DOM writes out of the production render path.
+  function recordFrame(now: number, frameMs: number, submitMs: number) {
+    if (!sampleStart) sampleStart = now;
+    sampleFrames++;
+    sampleSubmitMs += submitMs;
+    if (frameMs > 0) sampleIntervals.push(frameMs);
+    if (now - sampleStart >= 2000) {
+      sampleIntervals.sort((a, b) => a - b);
+      host.setAttribute(
+        'data-performance',
+        JSON.stringify({
+          fps: Math.round((sampleFrames * 1000) / (now - sampleStart)),
+          frameP95Ms: Number(
+            (sampleIntervals[Math.floor(sampleIntervals.length * 0.95)] ?? 0).toFixed(2),
+          ),
+          submitMeanMs: Number((sampleSubmitMs / sampleFrames).toFixed(2)),
+          particles: geometry.drawRange.count,
+          drawCalls: renderer.info.render.calls,
+          dpr: renderer.getPixelRatio(),
+        }),
+      );
+      sampleStart = now;
+      sampleFrames = 0;
+      sampleSubmitMs = 0;
+      sampleIntervals = [];
+    }
+  }
+  const suspendOrResume = () => {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    lastTime = 0;
+    nextFrameAt = 0;
+    leave();
+    sampleStart = 0;
+    sampleFrames = 0;
+    sampleSubmitMs = 0;
+    sampleIntervals = [];
+    if (import.meta.env.DEV)
+      host.setAttribute(
+        'data-motion',
+        !canAnimate() ? 'paused' : preference.matches ? 'reduced' : 'running',
+      );
+    if (preference.matches) {
+      uniforms.uPointer.value.set(0, 0, 0);
+      uniforms.uVelocity.value.set(0, 0);
+    }
+    schedule();
+  };
+  const observer = new ResizeObserver(() => {
+    resize();
+    schedule();
+  });
+  observer.observe(host);
+  const intersection = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    suspendOrResume();
+  });
+  intersection.observe(host);
+  const lost = (event: Event) => {
+    event.preventDefault();
+    contextLost = true;
+    suspendOrResume();
+  };
+  const restored = () => {
+    contextLost = false;
+    resize();
+    suspendOrResume();
+  };
+  renderer.domElement.addEventListener('webglcontextlost', lost);
+  renderer.domElement.addEventListener('webglcontextrestored', restored);
+  container.addEventListener('pointermove', move, { passive: true });
+  container.addEventListener('pointerleave', leave);
+  container.addEventListener('pointercancel', leave);
+  container.addEventListener('input', input);
+  document.addEventListener('visibilitychange', suspendOrResume);
+  preference.addEventListener('change', suspendOrResume);
+  window.addEventListener('blur', leave);
+  resize();
+  schedule();
+  return {
+    setHasText(value: boolean) {
+      targetMorph = value ? 1 : 0;
+      schedule();
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      intersection.disconnect();
+      container.removeEventListener('pointermove', move);
+      container.removeEventListener('pointerleave', leave);
+      container.removeEventListener('pointercancel', leave);
+      container.removeEventListener('input', input);
+      document.removeEventListener('visibilitychange', suspendOrResume);
+      preference.removeEventListener('change', suspendOrResume);
+      window.removeEventListener('blur', leave);
+      renderer.domElement.removeEventListener('webglcontextlost', lost);
+      renderer.domElement.removeEventListener('webglcontextrestored', restored);
+      geometry.dispose();
+      material.dispose();
+      texture.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      renderer.domElement.remove();
+    },
+  };
+}
