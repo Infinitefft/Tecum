@@ -15,43 +15,104 @@ export const imageDirectorySchema = z.array(z.object({
   imageIndex: z.number().int().positive(), prompt: z.string(), url: z.string(), referenceUrl: z.url(),
 }));
 
+// 只有程序构造的安全提示可以交给模型；厂商原始 message、图片及签名地址不进入日志。
+export class ImageToolError extends Error {
+  override name = 'ImageToolError';
+  constructor(message: string, readonly diagnostics: {
+    stage: 'configuration' | 'reference' | 'generation' | 'save';
+    status?: number;
+    providerCode?: string | undefined;
+    requestId?: string | undefined;
+  }) {
+    super(message);
+  }
+}
+
+const providerErrorSchema = z.object({ code: z.string().optional() });
+const generationResponseSchema = z.object({
+  error: providerErrorSchema.optional(),
+  data: z.array(z.object({ b64_json: z.string().optional(), error: providerErrorSchema.optional() })).optional(),
+});
+
+function diagnosticId(value: string | null | undefined): string | undefined {
+  return value && /^[\w.-]{1,128}$/.test(value) ? value : undefined;
+}
+
+const moderationSubjects = new Map([
+  ['SensitiveContentDetected', '描述'],
+  ['InputTextSensitiveContentDetected', '描述'],
+  ['InputImageSensitiveContentDetected', '参考图片'],
+  ['OutputImageSensitiveContentDetected', '生成图片'],
+  ['InputTextRiskDetection', '描述'],
+  ['InputImageRiskDetection', '参考图片'],
+  ['OutputImageRiskDetection', '生成图片'],
+]);
+
+function moderationMessage(code: string | undefined): string | undefined {
+  const subject = moderationSubjects.get(code?.split('.')[0] ?? '');
+  if (!subject) return undefined;
+  const reason = code?.endsWith('.PolicyViolation') ? '可能涉及版权限制' : '内容不符合生图服务要求';
+  const action = subject === '参考图片' ? '请更换参考图片后重试' : '请调整描述后重试';
+  return `${subject}未通过审核，${reason}。${action}`;
+}
+
 export function createGenerateImageTool(settings: Settings) {
   return tool(async ({ prompt, referenceImageIndexes }, runtime) => {
     const generation = settings.generation;
     const config = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
-    if (!generation || !config) throw new Error('Image generation model is not configured');
-    if (config.platform !== 'bytedance' || config.vendor !== 'bytedance') throw new Error('This image generation source is not implemented');
+    if (!generation || !config) throw new ImageToolError('尚未配置生图模型', { stage: 'configuration' });
+    if (config.platform !== 'bytedance' || config.vendor !== 'bytedance') throw new ImageToolError('所选生图渠道尚未接入', { stage: 'configuration' });
     const apiKey = generation.platforms[config.platform].apiKey;
-    if (!apiKey) throw new Error('Image generation provider API key is not configured');
+    if (!apiKey) throw new ImageToolError('尚未配置生图服务凭证', { stage: 'configuration' });
     const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }), imageOptions: imageOptionsSchema.optional() }).parse(runtime.context);
     const options = context.imageOptions;
     const size = options ? (options.aspectRatio === 'auto' ? options.resolution : IMAGE_SIZES[options.resolution][options.aspectRatio]) : undefined;
     const endpoint = new URL(`/internal/agent/runs/${context.imageService.runId}/images`, settings.apiBaseUrl);
     const headers = { Authorization: `Bearer ${context.imageService.historyToken}` };
     const directoryResponse = await fetch(endpoint, { headers, signal: runtime.signal, redirect: 'error' });
-    if (!directoryResponse.ok) throw new Error('Unable to read reference images');
+    if (!directoryResponse.ok) throw new ImageToolError(`图片目录读取失败（HTTP ${directoryResponse.status}），尚未调用生图服务`, { stage: 'reference', status: directoryResponse.status });
     const directory = imageDirectorySchema.parse(await directoryResponse.json());
     const references = referenceImageIndexes.map((index) => {
       const image = directory.find((item) => item.imageIndex === index);
-      if (!image) throw new Error('Unknown reference image index');
+      if (!image) throw new ImageToolError('指定的参考图片编号不存在，尚未调用生图服务', { stage: 'reference' });
       return image.referenceUrl;
     });
     // 不自动重试付费生成；图片地址由可信的 Go 记录解析，模型只选择编号。
-    const response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
-      method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
-        watermark: options?.watermark ?? true,
-        ...(size ? { size } : {}),
-        ...(references.length ? { image: references } : {}) }),
-      signal: runtime.signal, redirect: 'error',
-    });
-    if (!response.ok) throw new Error(`Image generation failed (${response.status})`);
-    const output = z.object({ data: z.array(z.object({ b64_json: z.string().min(1) })).length(1) }).parse(await response.json());
+    let response: Response;
+    try {
+      response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
+        method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
+          watermark: options?.watermark ?? true,
+          ...(size ? { size } : {}),
+          ...(references.length ? { image: references } : {}) }),
+        signal: runtime.signal, redirect: 'error',
+      });
+    } catch {
+      runtime.signal?.throwIfAborted();
+      throw new ImageToolError('生图服务连接失败，未收到有效响应，具体原因未知', { stage: 'generation' });
+    }
+    // HTTP 错误页可能不是 JSON；保留状态码，不把原始响应或 Base64 写入日志。
+    const body: unknown = await response.json().catch(() => null);
+    const output = generationResponseSchema.safeParse(body);
+    const providerError = output.success ? output.data.error ?? output.data.data?.[0]?.error : undefined;
+    const providerCode = diagnosticId(providerError?.code);
+    const diagnostics = { stage: 'generation' as const, status: response.status, providerCode,
+      requestId: diagnosticId(response.headers.get('x-request-id') ?? response.headers.get('x-tt-logid')) };
+    if (!response.ok || providerError) {
+      const message = moderationMessage(providerCode)
+        ?? `生图服务返回失败（HTTP ${response.status}${providerCode ? `，错误码 ${providerCode}` : ''}）`;
+      throw new ImageToolError(message, diagnostics);
+    }
+    const data = output.success ? output.data.data : undefined;
+    if (data?.length !== 1 || !data[0]?.b64_json) {
+      throw new ImageToolError('生图服务响应未包含预期的单张 Base64 图片，尚未保存至 OSS', diagnostics);
+    }
     const saved = await fetch(endpoint, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, referenceImageIndexes, data: output.data[0]!.b64_json }), signal: runtime.signal, redirect: 'error',
+      body: JSON.stringify({ prompt, referenceImageIndexes, data: data[0].b64_json }), signal: runtime.signal, redirect: 'error',
     });
-    if (!saved.ok) throw new Error('Generated image could not be saved; do not regenerate automatically');
+    if (!saved.ok) throw new ImageToolError(`图片已生成，但后端保存失败（HTTP ${saved.status}），不要重新生成以免重复付费`, { stage: 'save', status: saved.status });
     return z.object({ imageIndex: z.number().int().positive(), prompt: z.string(), url: z.string() }).parse(await saved.json());
   }, {
     name: 'generate_image',

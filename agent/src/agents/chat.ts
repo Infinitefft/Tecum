@@ -20,7 +20,7 @@ import { captureContextMiddleware, captureContextSchema } from '../memory/captur
 import { createContextCompaction, estimateTokens } from '../memory/compaction.js';
 import { toJsonSchema } from '@langchain/core/utils/json_schema';
 import type { Settings } from '../config.js';
-import type { createGenerateImageTool } from '../tools/generate-image.js';
+import { ImageToolError, type createGenerateImageTool } from '../tools/generate-image.js';
 import { imageOptionsSchema } from '../protocol.js';
 
 const MAX_TOOL_CALLS = 30;
@@ -96,9 +96,18 @@ export function createChatAgent(options: CreateChatAgentOptions): ChatAgent {
   const modelCallLimit = createModelCallLimit({ runLimit: options.imageMode ? 4 : MAX_MODEL_CALLS, exitBehavior: 'error' });
   const toolError = toolErrorMiddleware({
     tools,
-    onError: (_error, request) => options.imageMode ? '图片生成或保存失败。请如实说明失败，不要重试生图，不要编造图片地址。' : request.toolCall.name === 'knowledge_search'
-      ? '知识库检索执行失败，当前无法检索。这不表示资料不存在；该工具没有可改写的查询参数，请如实向用户说明限制。'
-      : `工具 ${request.toolCall.name} 执行失败。请调整参数、改用其他信息来源，或如实向用户说明当前限制。`,
+    onError: (error, request) => {
+      if (options.imageMode) {
+        // 白名单诊断用于定位失败阶段，不记录原始异常、Prompt、密钥或图片数据。
+        console.warn('Image tool execution failed', { toolCallId: request.toolCall.id,
+          ...(error instanceof ImageToolError ? error.diagnostics : { stage: 'unknown', errorType: error instanceof Error ? error.name : 'UnknownError' }) });
+        const reason = error instanceof ImageToolError ? error.message : '图片生成或保存失败，具体原因未知';
+        return `${reason}。只依据工具提供的信息说明失败，不猜测审核、URL 缺失等原因，不自动重试，不编造图片地址。`;
+      }
+      return request.toolCall.name === 'knowledge_search'
+        ? '知识库检索执行失败，当前无法检索。这不表示资料不存在；该工具没有可改写的查询参数，请如实向用户说明限制。'
+        : `工具 ${request.toolCall.name} 执行失败。请调整参数、改用其他信息来源，或如实向用户说明当前限制。`;
+    },
   });
   return createAgent({
     model: options.model,

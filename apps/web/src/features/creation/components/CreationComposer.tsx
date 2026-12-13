@@ -25,7 +25,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   const [prompt, setPrompt] = useState('');
   const content = prompt.trim();
   const hasText = content.length > 0;
-  const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '2K', watermark: true });
+  const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '1.5K', watermark: false });
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const locked = useRef(false);
