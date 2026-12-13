@@ -24,7 +24,9 @@ export function createRefractionMap(width: number, height: number, radius: numbe
       const offset = (y * mapWidth + x) * 4;
 
       data[offset] = 128 + Math.sign(dx) * nx * strength * 127;
-      data[offset + 1] = 128 + Math.sign(dy) * ny * strength * 127;
+      // 细轨道从弧面两侧穿过，增强近水平法线的纵向折射，保留中轴对称。
+      const bend = ny * (1 + 0.65 * (1 - ny));
+      data[offset + 1] = 128 + Math.sign(dy) * bend * strength * 127;
       data[offset + 2] = 128;
       data[offset + 3] = 255;
     }

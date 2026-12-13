@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import '@/components/LiquidGlass/Glass.css';
 import { initializeIMService } from '@/service/im';
 import '@/styles/index.css';
 import '@/styles/theme.less';

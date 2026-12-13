@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useState } from 'react';
 
+import './Glass.css';
 import styles from './LiquidGlass.module.css';
 import { createRefractionMap } from './refraction';
 import { useLiquidGlassMotion } from './useLiquidGlassMotion';
@@ -60,12 +61,12 @@ export function LiquidGlass({ active, className, style }: LiquidGlassProps) {
   return (
     <span
       ref={ref}
-      className={`${styles.glass}${className ? ` ${className}` : ''}`}
+      className={`glass ${styles.glass}${className ? ` ${className}` : ''}`}
       data-active={active}
       aria-hidden='true'
       style={{
         ...style,
-        ...(texture ? { '--glass-filter': `url("#${filterId}") blur(0.2px) saturate(1.1)` } : {}),
+        ...(texture ? { '--glass-refraction': `url("#${filterId}")` } : {}),
       }}
     >
       {texture && (

@@ -41,15 +41,15 @@ export function useLiquidGlassMotion(active: boolean) {
       const amount = Math.min(1, Math.max(0, press));
       const flow = Math.min(1, Math.max(-1, state.flow.position));
       const stretch = Math.abs(flow);
+      element.toggleAttribute('data-glass-visible', amount > 0);
       element.style.setProperty('--glass-amount', amount.toFixed(4));
       element.style.setProperty('--glass-scale-x', (1 + press * 0.12 + stretch * 0.1).toFixed(4));
       element.style.setProperty('--glass-scale-y', (1 + press * 0.12 - stretch * 0.06).toFixed(4));
-      element.style.setProperty('--glass-skew', `${(-flow * 3).toFixed(3)}deg`);
       element.style.setProperty('--glass-light-x', `${(50 + flow * 24).toFixed(2)}%`);
-      element.style.setProperty('--glass-light-angle', `${(145 + flow * 22).toFixed(2)}deg`);
+      element.style.setProperty('--glass-light-angle', `${(180 + flow * 12).toFixed(2)}deg`);
       displacementRef.current?.setAttribute(
         'scale',
-        (1.5 + amount * 3.5 + stretch * 1.5).toFixed(3),
+        (amount * 9 + stretch * 1.5).toFixed(3),
       );
     }
 

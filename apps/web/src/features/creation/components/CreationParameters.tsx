@@ -62,7 +62,7 @@ export function CreationParameters({ value, onChange, disabled }: {
           </button>
         </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content ref={contentRef} className='creation-parameter-popover'
+        <Popover.Content ref={contentRef} className='glass creation-parameter-popover'
           side='bottom' align='start' sideOffset={12} collisionPadding={16}
           aria-label='生图参数' onKeyDown={finishSelection}
           onOpenAutoFocus={(event) => {

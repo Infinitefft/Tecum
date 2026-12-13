@@ -1,0 +1,18 @@
+/* 只定义材质。尺寸、圆角、布局和命中区域由使用方决定。 */
+:where(.glass) {
+  --glass-decoration: none;
+  --glass-border: #dce1eb;
+  --glass-fill: linear-gradient(170deg, #ffffffeb, #fafbfeeb);
+  --glass-filter: blur(16px);
+  --glass-shadow:
+    0 12px 32px -8px #2e45652b, 0 2px 5px #263e5b08,
+    inset 0 0 2px 2px #fff, inset 0 7px 20px #bfc8db24;
+}
+
+.glass {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-decoration), var(--glass-fill);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow);
+}
