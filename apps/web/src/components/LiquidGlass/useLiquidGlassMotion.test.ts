@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { advanceSpring } from './useLiquidGlassMotion';
+import { advanceSpring } from '@/utils/spring';
 
 describe('liquid glass spring', () => {
   it('overshoots on release and settles without losing the release velocity', () => {

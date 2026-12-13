@@ -1,11 +1,11 @@
-import { useId, useLayoutEffect, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 
 import './Glass.css';
 import styles from './LiquidGlass.module.css';
 import { createRefractionMap } from './refraction';
 import { useLiquidGlassMotion } from './useLiquidGlassMotion';
 
-import type { CSSProperties } from 'react';
+import type { ComponentProps, CSSProperties, RefObject } from 'react';
 
 interface LiquidGlassProps {
   active: boolean;
@@ -19,14 +19,14 @@ interface RefractionTexture {
   url: string;
 }
 
-/** 装饰性材质表面；点击、拖动和无障碍语义由外部的原生控件承担。 */
-export function LiquidGlass({ active, className, style }: LiquidGlassProps) {
+// Measure the filter's host so the popover and slider can keep their own refs.
+function useRefraction(enabled: boolean, displacementRef?: RefObject<SVGFEDisplacementMapElement | null>) {
   const filterId = `liquid-glass-${useId()}`;
-  const { ref, displacementRef } = useLiquidGlassMotion(active);
+  const svgRef = useRef<SVGSVGElement>(null);
   const [texture, setTexture] = useState<RefractionTexture | null>(null);
 
   useLayoutEffect(() => {
-    const element = ref.current;
+    const element = svgRef.current?.parentElement;
     if (!element) return;
     if (!CSS.supports('backdrop-filter', `url("#${filterId}")`)) return;
     let previousSize = '';
@@ -56,50 +56,75 @@ export function LiquidGlass({ active, className, style }: LiquidGlassProps) {
     const observer = new ResizeObserver(updateTexture);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [ref, filterId]);
+  }, [enabled, filterId]);
 
+  const definitions = enabled ? (
+    <svg ref={svgRef} className={styles.definitions} width='0' height='0' focusable='false' aria-hidden='true'>
+      {texture && (
+        <defs>
+          <filter
+            id={filterId}
+            x='0'
+            y='0'
+            width={texture.width}
+            height={texture.height}
+            filterUnits='userSpaceOnUse'
+            colorInterpolationFilters='sRGB'
+          >
+            <feImage
+              href={texture.url}
+              width={texture.width}
+              height={texture.height}
+              preserveAspectRatio='none'
+              result='normals'
+            />
+            <feDisplacementMap
+              ref={displacementRef}
+              in='SourceGraphic'
+              in2='normals'
+              scale={displacementRef ? 1.5 : 9}
+              xChannelSelector='R'
+              yChannelSelector='G'
+            />
+          </filter>
+        </defs>
+      )}
+    </svg>
+  ) : null;
+  const filter = enabled && texture ? `url("#${filterId}")` : undefined;
+  return { definitions, filter };
+}
+
+type GlassProps = ComponentProps<'div'> & { variant?: 'clear' | 'frosted' };
+
+export function Glass({ variant = 'frosted', className, style, children, ...props }: GlassProps) {
+  const clear = variant === 'clear';
+  const { definitions, filter } = useRefraction(clear);
+  return (
+    <div
+      {...props}
+      className={`glass${clear ? ' glass-clear' : ''}${className ? ` ${className}` : ''}`}
+      style={{ ...style, ...(filter ? { '--glass-filter': filter } : {}) }}
+    >
+      {children}
+      {definitions}
+    </div>
+  );
+}
+
+/** 装饰性材质表面；点击、拖动和无障碍语义由外部的原生控件承担。 */
+export function LiquidGlass({ active, className, style }: LiquidGlassProps) {
+  const { ref, displacementRef } = useLiquidGlassMotion(active);
+  const { definitions, filter } = useRefraction(true, displacementRef);
   return (
     <span
       ref={ref}
       className={`glass ${styles.glass}${className ? ` ${className}` : ''}`}
       data-active={active}
       aria-hidden='true'
-      style={{
-        ...style,
-        ...(texture ? { '--glass-refraction': `url("#${filterId}")` } : {}),
-      }}
+      style={{ ...style, ...(filter ? { '--glass-refraction': filter } : {}) }}
     >
-      {texture && (
-        <svg className={styles.definitions} width='0' height='0' focusable='false'>
-          <defs>
-            <filter
-              id={filterId}
-              x='0'
-              y='0'
-              width={texture.width}
-              height={texture.height}
-              filterUnits='userSpaceOnUse'
-              colorInterpolationFilters='sRGB'
-            >
-              <feImage
-                href={texture.url}
-                width={texture.width}
-                height={texture.height}
-                preserveAspectRatio='none'
-                result='normals'
-              />
-              <feDisplacementMap
-                ref={displacementRef}
-                in='SourceGraphic'
-                in2='normals'
-                scale='1.5'
-                xChannelSelector='R'
-                yChannelSelector='G'
-              />
-            </filter>
-          </defs>
-        </svg>
-      )}
+      {definitions}
     </span>
   );
 }

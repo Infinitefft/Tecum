@@ -10,7 +10,18 @@
 <input className="glass" placeholder="描述画面" />
 ```
 
-材质只作用于添加类名的元素。卡片里需要独立玻璃效果的按钮也要加 `glass`。避免用不透明背景盖住材质。需要叠加插画时可在业务样式里设置 `--glass-decoration`，例如创作参数卡的山形。嵌套玻璃会各自采用默认材质。
+材质只作用于添加类名的元素。卡片里需要独立玻璃效果的按钮也要加 `glass`。避免用不透明背景盖住材质。嵌套玻璃会各自采用默认材质。
+
+## 玻璃容器
+
+```tsx
+import { Glass } from '@/components/LiquidGlass/LiquidGlass';
+
+<Glass variant="clear" className={styles.card}>{children}</Glass>
+<Glass variant="frosted" className={styles.panel}>{children}</Glass>
+```
+
+`Glass` 渲染为 div。默认的 `frosted` 和公共类 `glass` 一样，只使用 CSS。`clear` 中心透明，边缘复用滑块的折射贴图，不播放按压动画。不支持折射时保留透明背景和边缘高光。创作参数卡通过 Popover.Content 的 `asChild` 使用容器，避免额外布局层。
 
 ## 动态玻璃
 
