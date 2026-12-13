@@ -63,3 +63,12 @@
   position: absolute;
   pointer-events: none;
 }
+
+:global(:root[data-theme='dark']) .glass {
+  --glass-fill: rgb(59 59 59 / calc(1 - var(--glass-amount, 0)));
+  --glass-border: rgb(255 255 255 / 24%);
+}
+
+:global(:root[data-theme='dark']) .glass:not([data-glass-visible]) {
+  --glass-fill: var(--selected);
+}

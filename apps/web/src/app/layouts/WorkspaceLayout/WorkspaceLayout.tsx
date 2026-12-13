@@ -9,6 +9,7 @@ import { retryAuthInitialization } from '@/api/client';
 import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
+import { AppearanceMenu } from '@/components/AppearanceMenu';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { AuthDialog } from '@/components/AuthDialog/AuthDialog';
 import { ChatHistoryList } from '@/features/chat/components/ChatHistoryList';
@@ -90,6 +91,7 @@ export function WorkspaceLayout() {
             <span className='product-name'>Tecum</span>
           </NavLink>
           <div className='sidebar-header-actions'>
+            <AppearanceMenu />
             <AppTooltip side='bottom' label='隐藏侧边栏'>
               <button
                 className='icon-button sidebar-toggle-button'
@@ -161,6 +163,7 @@ export function WorkspaceLayout() {
       <main className='workspace-main'>
         {!isSidebarOpen ? (
           <div className='workspace-quick-actions workspace-quick-actions-floating'>
+            <AppearanceMenu />
             <AppTooltip side='bottom' label='显示侧边栏'>
               <button
                 className='icon-button sidebar-toggle-button'

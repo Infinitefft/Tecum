@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #17191745;
+  background: var(--overlay);
 }
 
 .knowledge-create-dialog {
@@ -15,14 +15,14 @@
   padding: 28px;
   overflow-y: auto;
   transform: translate(-50%, -50%);
-  border: 1px solid #e7e8e3;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: #292d29;
-  background: #fdfdfb;
-  box-shadow: 0 24px 80px #15191526;
+  color: var(--ink);
+  background: var(--surface-raised);
+  box-shadow: 0 24px 80px #00000026;
 
   button:focus-visible {
-    outline: 2px solid #677a5c;
+    outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
 }
@@ -39,10 +39,10 @@
   width: 44px;
   height: 44px;
   place-items: center;
-  border: 1px solid #e3e7dc;
+  border: 1px solid var(--line);
   border-radius: 9px;
-  color: #6f7e61;
-  background: #f2f5ec;
+  color: var(--ink);
+  background: var(--surface-subtle);
 }
 
 .knowledge-create-close {
@@ -53,13 +53,13 @@
   place-items: center;
   border: 0;
   border-radius: 5px;
-  color: #858b80;
+  color: var(--muted);
   background: transparent;
   cursor: pointer;
 
   &:hover {
-    color: #292d29;
-    background: #eff0eb;
+    color: var(--ink);
+    background: var(--hover);
   }
 }
 
@@ -72,7 +72,7 @@
 
 .knowledge-create-description {
   margin: 9px 0 28px;
-  color: #858880;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.8;
 }
@@ -88,20 +88,20 @@
 
   input {
     width: 100%;
-    border: 1px solid #dedfd8;
+    border: 1px solid var(--line);
     border-radius: 6px;
-    color: #292d29;
-    background: #fff;
+    color: var(--ink);
+    background: var(--surface);
     font-size: 13px;
     line-height: 1.7;
 
     &::placeholder {
-      color: #a1a59a;
+      color: var(--muted);
     }
     &:focus {
       outline: none;
-      border-color: #839175;
-      box-shadow: 0 0 0 3px #83917512;
+      border-color: var(--line-strong);
+      box-shadow: 0 0 0 3px #00000012;
     }
   }
 
@@ -117,7 +117,7 @@
 
   > span {
     margin-left: 6px;
-    color: #999d91;
+    color: var(--muted);
     font-size: 11px;
     font-weight: 400;
   }
@@ -139,7 +139,7 @@
   transform: translateY(-50%);
   pointer-events: none;
   white-space: nowrap;
-  color: #aa563f;
+  color: var(--muted);
   font-size: 11px;
   line-height: 1.6;
 }
@@ -150,7 +150,7 @@
   gap: 10px;
   margin-top: 4px;
   padding-top: 22px;
-  border-top: 1px solid #e9eae4;
+  border-top: 1px solid var(--line);
 
   button {
     min-height: 37px;
@@ -161,21 +161,21 @@
 }
 
 .knowledge-create-cancel {
-  border: 1px solid #dedfd8;
-  color: #62685c;
+  border: 1px solid var(--line);
+  color: var(--ink);
   background: transparent;
   cursor: pointer;
 
   &:hover {
-    background: #f0f1ec;
+    background: var(--hover);
   }
 }
 
 .knowledge-create-submit {
   cursor: pointer;
-  border: 1px solid #171717;
-  color: #fff;
-  background: #171717;
+  border: 1px solid var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
 
   &:disabled {
     opacity: 1;
@@ -185,7 +185,7 @@
 
 .knowledge-create-error {
   margin: 0;
-  color: #aa563f;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }

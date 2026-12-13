@@ -1,11 +1,11 @@
 .repository-page {
-  --repository-ink: #292d29;
-  --repository-muted: #858880;
-  --repository-line: #e8e9e3;
+  --repository-ink: var(--ink);
+  --repository-muted: var(--muted);
+  --repository-line: var(--line);
   height: var(--app-viewport-height, 100dvh);
   overflow-y: auto;
   color: var(--repository-ink);
-  background: #fdfdfb;
+  background: var(--canvas);
   scrollbar-gutter: stable;
   &:has(.repository-file-details) {
     scrollbar-gutter: auto;
@@ -13,7 +13,7 @@
   button:focus-visible,
   a:focus-visible,
   input:focus-visible {
-    outline: 2px solid #677a5c;
+    outline: 2px solid var(--focus);
     outline-offset: 4px;
   }
 }
@@ -38,7 +38,7 @@
   }
   p {
     margin: 0;
-    color: #787d74;
+    color: var(--ink);
     font-size: 13px;
     line-height: 1.8;
   }
@@ -65,9 +65,9 @@
   }
 }
 .repository-button-primary {
-  border-color: #171717;
-  color: #fff;
-  background: #171717;
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
 
   &:disabled {
     opacity: 1;
@@ -113,8 +113,8 @@
     border-color 150ms ease,
     background-color 150ms ease;
   &:hover {
-    border-color: #b9c3ad;
-    background: #f2f5ec;
+    border-color: var(--line);
+    background: var(--hover);
   }
   > strong {
     margin: 24px 0 8px;
@@ -129,23 +129,23 @@
   justify-content: space-between;
   gap: 8px;
   > svg {
-    color: #202123;
+    color: var(--ink);
   }
 }
 .repository-library-description {
   flex: 1;
-  color: #7c8276;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.9;
 }
 .repository-library-bottom {
   margin-top: 28px;
-  color: #7a8171;
+  color: var(--ink);
   font-size: 11px;
 }
 .repository-dot {
   margin: 0 5px;
-  color: #a4aa9d;
+  color: var(--muted);
 }
 .repository-detail-layout {
   display: grid;
@@ -165,7 +165,7 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 12px;
-  color: #171717;
+  color: var(--ink);
   font-size: 13px;
   font-weight: 500;
   a {
@@ -194,10 +194,10 @@
   padding: 0 10px;
   border: 1px solid var(--repository-line);
   border-radius: 5px;
-  color: #202123;
-  background: #fff;
+  color: var(--ink);
+  background: var(--surface);
   &:focus-within {
-    border-color: #9eac91;
+    border-color: var(--line-strong);
   }
   input {
     width: 100%;
@@ -207,7 +207,7 @@
     background: transparent;
     font-size: 12px;
     &::placeholder {
-      color: #989c93;
+      color: var(--muted);
     }
     &:focus-visible {
       outline: none;
@@ -216,7 +216,7 @@
 }
 .repository-file-count {
   flex-shrink: 0;
-  color: #828779;
+  color: var(--muted);
   font-size: 11px;
 }
 // 网格根据剩余空间自动排栏；移除详情栏后自然恢复列数。
@@ -240,11 +240,11 @@
     border-color 150ms ease,
     background-color 150ms ease;
   &:hover {
-    background: #f5f4f1;
+    background: var(--hover);
   }
   &.is-selected {
-    border-color: #d8d6cf;
-    background: #edece8;
+    border-color: var(--line-strong);
+    background: var(--accent-soft);
   }
 }
 .repository-file-cover {
@@ -252,14 +252,14 @@
   width: 40px;
   height: 40px;
   place-items: center;
-  color: #202123;
+  color: var(--ink);
 }
 .repository-file-label {
   display: flex;
   justify-content: center;
   max-width: 100%;
   min-width: 0;
-  color: #41473c;
+  color: var(--ink);
   font-size: 12px;
   line-height: 1.7;
   white-space: nowrap;
@@ -271,7 +271,7 @@
 }
 .repository-file-extension {
   flex-shrink: 0;
-  color: #959b8b;
+  color: var(--muted);
 }
 .repository-empty {
   display: flex;
@@ -280,10 +280,10 @@
   justify-content: center;
   flex-direction: column;
   border-block: 1px solid var(--repository-line);
-  color: #202123;
+  color: var(--ink);
   h2 {
     margin: 16px 0 8px;
-    color: #626c59;
+    color: var(--ink);
     font-size: 14px;
     font-weight: 500;
   }
@@ -296,14 +296,14 @@
   }
 }
 .repository-file-details {
-  color: #171717;
+  color: var(--muted);
   position: sticky;
   top: 0;
   height: var(--app-viewport-height, 100dvh);
   overflow-y: auto;
   padding: 28px 24px;
   border-left: 1px solid var(--repository-line);
-  background: #f8fafd;
+  background: var(--surface);
 }
 .repository-back-to-top {
   position: fixed;
@@ -314,14 +314,14 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid #dce4ed;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  color: #42566d;
-  background: #fff;
-  box-shadow: 0 3px 12px #253d5818;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 3px 12px #00000018;
   cursor: pointer;
   &:hover {
-    background: #edf3fa;
+    background: var(--hover);
   }
 }
 .repository-details-header {
@@ -342,11 +342,11 @@
   place-items: center;
   border: 0;
   border-radius: 5px;
-  color: #202123;
+  color: var(--ink);
   background: transparent;
   cursor: pointer;
   &:hover {
-    background: #e9eee1;
+    background: var(--hover);
   }
 }
 .repository-file-summary {
@@ -362,10 +362,10 @@
   width: 58px;
   height: 64px;
   place-items: center;
-  border: 1px solid #e7e7e7;
+  border: 1px solid var(--line);
   border-radius: 7px;
-  color: #202123;
-  background: #fff;
+  color: var(--muted);
+  background: var(--surface);
 }
 .repository-details-name {
   margin: 0;
@@ -386,11 +386,11 @@
     gap: 8px;
   }
   dt {
-    color: #171717;
+    color: var(--ink);
   }
   dd {
     margin: 0;
-    color: #171717;
+    color: var(--ink);
     overflow-wrap: anywhere;
   }
 }
@@ -398,7 +398,7 @@
   margin-left: -7px;
   margin-right: 7px;
   padding-inline: 6px;
-  color: #171717;
+  color: var(--ink);
   border-top: 1px solid var(--repository-line);
   padding-top: 24px;
   p {
@@ -464,6 +464,6 @@
     z-index: 45;
     inset: 0 0 0 auto;
     width: min(300px, 90vw);
-    box-shadow: -12px 0 40px #292d2912;
+    box-shadow: -12px 0 40px #00000012;
   }
 }

@@ -4,10 +4,10 @@
   min-width: 0;
   margin-block: 0.75rem;
   padding: 1.5rem;
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 1.25rem;
-  background: #fff;
-  color: #171717;
+  background: var(--surface);
+  color: var(--ink);
   font-family: inherit;
   overflow-wrap: anywhere;
 }
@@ -22,7 +22,7 @@
 .title {
   min-width: 0;
   margin: 0;
-  color: #171717;
+  color: var(--ink);
   font-size: 1.25rem;
   font-weight: 650;
   line-height: 1.5;
@@ -36,7 +36,7 @@
   width: 2rem;
   height: 2rem;
   border-radius: 0.625rem;
-  background: #fafafa;
+  background: var(--surface-subtle);
 }
 
 /* Only the outer task card shows the mark; nested groups keep a plain heading. */

@@ -7,7 +7,24 @@
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
     <meta name="description" content="Tecum — 与你同在的 AI 对话与工作伙伴" />
-    <meta name="theme-color" content="#f4f7fb" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        let preference = 'light';
+        try {
+          const saved = localStorage.getItem('tecum.theme');
+          if (saved === 'dark' || saved === 'system') preference = saved;
+        } catch { /* Use the light default when storage is unavailable. */ }
+        const theme = preference === 'system'
+          ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+          : preference;
+        const root = document.documentElement;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+        root.style.backgroundColor = theme === 'dark' ? '#171717' : '#ffffff';
+        document.querySelector('meta[name="theme-color"]').content = root.style.backgroundColor;
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/brand/tecum-logo.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Tecum</title>

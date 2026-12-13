@@ -14,14 +14,14 @@
 }
 
 .label {
-  color: #737373;
+  color: var(--ink);
   font-size: 0.875rem;
   font-weight: 400;
   overflow-wrap: anywhere;
 }
 
 .count {
-  color: #171717;
+  color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
@@ -35,23 +35,23 @@
   appearance: none;
   border: 0;
   border-radius: 999px;
-  background: #f0f0f0;
-  color: #171717;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 .track::-webkit-progress-bar {
   border-radius: 999px;
-  background: #f0f0f0;
+  background: var(--surface-subtle);
 }
 
 .track::-webkit-progress-value {
   border-radius: 999px;
-  background: #171717;
+  background: var(--accent);
 }
 
 .track::-moz-progress-bar {
   border-radius: 999px;
-  background: #171717;
+  background: var(--accent);
 }
 
 

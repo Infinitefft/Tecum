@@ -2,7 +2,7 @@
   position: fixed;
   inset: 0;
   z-index: 100;
-  background: #17191745;
+  background: var(--overlay);
 }
 
 .knowledge-upload-dialog {
@@ -15,18 +15,18 @@
   padding: 28px;
   overflow-y: auto;
   transform: translate(-50%, -50%);
-  border: 1px solid #e7e8e3;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  color: #292d29;
-  background: #fdfdfb;
-  box-shadow: 0 24px 80px #15191526;
+  color: var(--ink);
+  background: var(--surface-raised);
+  box-shadow: 0 24px 80px #00000026;
 
   button {
     font: inherit;
     cursor: pointer;
   }
   button:focus-visible {
-    outline: 2px solid #677a5c;
+    outline: 2px solid var(--focus);
     outline-offset: 3px;
   }
 }
@@ -45,7 +45,7 @@
   }
   p {
     margin: 9px 0 0;
-    color: #858880;
+    color: var(--muted);
     font-size: 12px;
     line-height: 1.8;
     overflow-wrap: anywhere;
@@ -60,11 +60,11 @@
   place-items: center;
   border: 0;
   border-radius: 5px;
-  color: #858b80;
+  color: var(--muted);
   background: transparent;
   &:hover {
-    color: #292d29;
-    background: #eff0eb;
+    color: var(--ink);
+    background: var(--hover);
   }
 }
 
@@ -77,15 +77,15 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border: 1px dashed #c9cfc2;
+  border: 1px dashed var(--line);
   border-radius: 8px;
-  color: #8b9085;
-  background: #fff;
+  color: var(--muted);
+  background: var(--surface);
   transition:
     border-color 150ms,
     background 150ms;
   strong {
-    color: #42483b;
+    color: var(--ink);
     font-size: 13px;
     font-weight: 500;
   }
@@ -94,13 +94,13 @@
   }
   &:hover,
   &.is-dragging {
-    border-color: #c9cfc2;
-    background: #f7f8f3;
+    border-color: var(--line);
+    background: var(--hover);
   }
 }
 
 .knowledge-upload-mark {
-  color: #778769;
+  color: var(--ink);
   margin-bottom: 4px;
 }
 .knowledge-upload-choose {
@@ -109,10 +109,10 @@
   gap: 5px;
   margin-top: 8px;
   padding: 7px 12px;
-  border: 1px solid #d9dfd0;
+  border: 1px solid var(--line);
   border-radius: 5px;
-  color: #525f47;
-  background: #fdfdfb;
+  color: var(--ink);
+  background: var(--surface);
 }
 
 .knowledge-upload-selection {
@@ -131,21 +131,21 @@
     align-items: center;
     gap: 12px;
     padding: 10px;
-    border: 1px solid #e8eae3;
+    border: 1px solid var(--line);
     border-radius: 6px;
-    color: #86917a;
-    background: #fff;
+    color: var(--ink);
+    background: var(--surface);
   }
 }
 .knowledge-upload-selection-heading {
   display: flex;
   justify-content: space-between;
-  color: #7d8375;
+  color: var(--ink);
   font-size: 11px;
   button {
     padding: 0;
     border: 0;
-    color: #747d69;
+    color: var(--ink);
     background: none;
   }
 }
@@ -158,11 +158,11 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: #42483b;
+    color: var(--ink);
     font-size: 12px;
   }
   small {
-    color: #93998d;
+    color: var(--muted);
     font-size: 10px;
   }
 }
@@ -172,7 +172,7 @@
   gap: 10px;
   margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #e9eae4;
+  border-top: 1px solid var(--line);
   button {
     min-height: 37px;
     padding: 0 16px;
@@ -181,14 +181,14 @@
   }
 }
 .knowledge-upload-cancel {
-  border: 1px solid #dedfd8;
-  color: #62685c;
+  border: 1px solid var(--line);
+  color: var(--ink);
   background: transparent;
 }
 .knowledge-upload-submit {
-  border: 1px solid #171717;
-  color: #fff;
-  background: #171717;
+  border: 1px solid var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
   &:disabled {
     cursor: not-allowed;
   }
@@ -216,11 +216,11 @@
   align-items: center;
   gap: 16px;
   padding: 14px 18px;
-  border: 1px solid #40443f;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #292d29;
-  color: #fff;
-  box-shadow: 0 8px 30px #15191530;
+  background: var(--tooltip);
+  color: var(--on-tooltip);
+  box-shadow: 0 8px 30px #00000030;
   font-size: 13px;
   button {
     margin-left: auto;

@@ -4,7 +4,7 @@
   height: 100%;
   min-height: 0;
   overflow-y: auto;
-  background: #ffffff;
+  background: var(--canvas);
 
   button:focus-visible,
   a:focus-visible,
@@ -27,10 +27,10 @@
   gap: 5px;
   padding: 4px;
   border-radius: 999px;
-  background: #f5f5f3;
+  background: var(--surface-subtle);
 
   &-indicator {
-    background: #fff;
+    background: var(--selected);
     box-shadow: 0 2px 8px #20212308;
   }
 
@@ -97,13 +97,13 @@
   width: 34px;
   height: 34px;
   padding: 8px;
-  border: 1px solid #e7e7e9;
+  border: 1px solid var(--line);
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
 
   img { display: block; width: 18px; height: 18px; }
-  &:hover { background: #fff0ef; }
+  &:hover { background: var(--hover); }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -128,7 +128,7 @@
 .creation-round-options { margin-top: 6px; color: var(--muted); font-size: 12px; }
 .creation-image { display: block; width: auto; max-width: 100%; margin-top: 12px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .creation-image > img { display: block; width: auto; height: auto; max-width: min(420px, 100cqw); max-height: 300px; border-radius: 20px; }
-.creation-image-placeholder { margin-top: 12px; padding: 48px 16px; border-radius: 12px; background: #f5f6f4; color: var(--muted); }
+.creation-image-placeholder { margin-top: 12px; padding: 48px 16px; border-radius: 12px; background: var(--surface-subtle); color: var(--muted); }
 .creation-image-loading { margin-top: 12px; }
 .creation-detail-dock { flex-shrink: 0; width: min(960px, calc(100% - 32px)); margin: 12px auto 20px; }
 
@@ -151,8 +151,8 @@
   height: 72px;
   place-items: center;
   border-radius: 23px;
-  background: #f1f5f3;
-  color: #6d8b80;
+  background: var(--surface-subtle);
+  color: var(--ink);
 }
 
 .creation-start-link {
@@ -162,7 +162,7 @@
   border-radius: 999px;
   font-size: 14px;
 
-  &:hover { background: #f7f8f6; }
+  &:hover { background: var(--hover); }
 }
 
 @media (max-width: 800px) {
@@ -173,3 +173,5 @@
 @media (max-width: 480px) {
   .creation-intro { margin-bottom: 20px; }
 }
+
+.creation-brand, .creation-work-delete img { filter: var(--mono-icon); }

@@ -9,11 +9,11 @@
   min-height: 40px;
   margin-block-start: 0.25rem;
   padding: 0.4375rem 1.125rem;
-  border: 1px solid #171717;
+  border: 1px solid var(--line);
   border-radius: 999px;
   outline: none;
-  background: #171717;
-  color: #fff;
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 500;
@@ -28,24 +28,24 @@
 }
 
 .button:hover:not(:disabled) {
-  border-color: #303030;
-  background: #303030;
+  border-color: var(--line);
+  background: color-mix(in srgb, var(--accent) 85%, var(--surface));
 }
 
 .button:focus-visible {
-  border-color: #737373;
-  background: #333;
+  border-color: var(--line-strong);
+  background: var(--accent);
 }
 
 .button:active:not(:disabled) {
-  background: #080808;
+  background: color-mix(in srgb, var(--accent) 85%, var(--surface));
   transform: scale(0.98);
 }
 
 .button:disabled {
-  border-color: #e5e5e5;
-  background: #f2f2f2;
-  color: #8a8a8a;
+  border-color: var(--line);
+  background: var(--surface-subtle);
+  color: var(--muted);
   cursor: not-allowed;
 }
 

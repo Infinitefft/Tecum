@@ -9,8 +9,8 @@
   min-width: 0;
   margin-block-start: 0.25rem;
   padding: 1rem 0.25rem 0.5rem;
-  border-block-start: 1px solid #ededed;
-  color: #171717;
+  border-block-start: 1px solid var(--line);
+  color: var(--ink);
 }
 
 /* 分隔只取决于相邻内容，不要求结果位于卡片底部或跟随某种控件。 */
@@ -24,7 +24,7 @@
 .label {
   min-width: 0;
   max-width: 100%;
-  color: #000;
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.6;
@@ -35,7 +35,7 @@
   min-width: 0;
   max-width: 100%;
   margin-inline-start: auto;
-  color: #171717;
+  color: var(--ink);
   font-size: 1.375rem;
   font-weight: 650;
   line-height: 1.35;

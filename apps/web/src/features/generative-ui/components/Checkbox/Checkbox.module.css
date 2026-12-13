@@ -10,7 +10,7 @@
 }
 
 .option + .option {
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--line);
 }
 
 /* 保留原生输入的键盘行为，Checkbox 和 Radio 共用选择项外观。 */
@@ -32,10 +32,10 @@
   width: 1.25rem;
   height: 1.25rem;
   margin-top: 0.125rem;
-  border: 1px solid #cecece;
+  border: 1px solid var(--line-strong);
   border-radius: 50%;
-  background: #fff;
-  color: #fff;
+  background: var(--surface);
+  color: var(--on-accent);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
 
@@ -53,13 +53,13 @@
 
 @media (hover: hover) {
   .option:hover .indicator {
-    border-color: #171717;
+    border-color: var(--line-strong);
   }
 }
 
 .input:checked + .indicator {
-  border-color: #171717;
-  background: #171717;
+  border-color: var(--accent);
+  background: var(--accent);
 }
 
 .input:checked + .indicator svg {
@@ -68,13 +68,13 @@
 }
 
 .input:focus-visible + .indicator {
-  outline: 2px solid #171717;
+  outline: 2px solid var(--focus);
   outline-offset: 4px;
 }
 
 .label {
   min-width: 0;
-  color: #171717;
+  color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.6;
   overflow-wrap: anywhere;
@@ -82,7 +82,7 @@
 }
 
 .input:checked ~ .label[data-strike-through='true'] {
-  color: #949494;
+  color: var(--muted);
   text-decoration: line-through;
   text-decoration-thickness: 1px;
 }

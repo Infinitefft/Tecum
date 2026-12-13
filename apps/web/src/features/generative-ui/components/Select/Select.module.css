@@ -7,7 +7,7 @@
 
 .label {
   min-width: 0;
-  color: #000;
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.6;
@@ -24,11 +24,11 @@
   min-width: 0;
   min-height: 40px;
   padding: 0.4375rem 0.75rem;
-  border: 1px solid #dedede;
+  border: 1px solid var(--line);
   border-radius: 0.625rem;
   outline: none;
-  background: #fff;
-  color: #171717;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -38,20 +38,20 @@
 }
 
 .trigger[data-empty='true'] {
-  color: #737373;
+  color: var(--ink);
 }
 
 .trigger:hover {
-  border-color: #a3a3a3;
+  border-color: var(--line);
 }
 
 .trigger[aria-invalid='true'] {
-  border-color: #737373;
+  border-color: var(--line-strong);
 }
 
 .trigger:focus,
 .trigger[data-state='open'] {
-  border-color: #171717;
+  border-color: var(--line-strong);
 }
 
 .value {
@@ -62,7 +62,7 @@
 .icon {
   display: flex;
   flex: 0 0 auto;
-  color: #737373;
+  color: var(--ink);
   transition: rotate 150ms ease;
 }
 
@@ -78,10 +78,10 @@
   max-height: var(--radix-select-content-available-height);
   overflow: hidden;
   padding: 0.25rem;
-  border: 1px solid #e5e5e5;
+  border: 1px solid var(--line);
   border-radius: 0.75rem;
-  background: #fff;
-  color: #171717;
+  background: var(--surface-raised);
+  color: var(--ink);
   box-shadow:
     0 4px 10px rgb(0 0 0 / 3%),
     0 12px 32px -8px rgb(0 0 0 / 14%);
@@ -102,7 +102,7 @@
   padding: 0.4375rem 2rem 0.4375rem 0.625rem;
   border-radius: 0.5rem;
   outline: none;
-  color: #171717;
+  color: var(--ink);
   font-size: 0.9375rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
@@ -111,16 +111,16 @@
 }
 
 .option[data-empty='true'] {
-  color: #737373;
+  color: var(--ink);
 }
 
 .option[data-state='checked'] {
-  background: #f7f7f7;
+  background: var(--accent-soft);
   font-weight: 500;
 }
 
 .option[data-highlighted] {
-  background: #efefef;
+  background: var(--hover);
 }
 
 .indicator {
@@ -128,7 +128,7 @@
   top: 50%;
   right: 0.75rem;
   display: flex;
-  color: #171717;
+  color: var(--ink);
   translate: 0 -50%;
 }
 
@@ -137,11 +137,11 @@
   align-items: center;
   justify-content: center;
   height: 20px;
-  color: #737373;
+  color: var(--ink);
 }
 
 .error {
-  color: #525252;
+  color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;

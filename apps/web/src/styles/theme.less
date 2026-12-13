@@ -6,8 +6,8 @@
     'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC',
     'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
   font-family: var(--font-sans);
-  color: #202123;
-  background: #ffffff;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
   text-rendering: auto;
   -webkit-font-smoothing: auto;
@@ -18,9 +18,22 @@
   --sidebar: #f7f7f8;
   --hover: #ececee;
   --line: #e7e7e9;
-  --accent: #405cf5;
-  --accent-soft: #eef0ff;
-  --success: #20a66a;
+  --accent: #171717;
+  --accent-soft: #eeeeee;
+  color-scheme: light;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-subtle: #f5f5f3;
+  --selected: #ffffff;
+  --line-strong: #858585;
+  --on-accent: #ffffff;
+  --focus: #202123;
+  --overlay: rgb(0 0 0 / 36%);
+  --skeleton-base: #e4e4e4;
+  --skeleton-highlight: #f5f5f5;
+  --mono-icon: brightness(0);
+  --tooltip: #303238;
+  --on-tooltip: #ffffff;
   --sidebar-width: 272px;
 }
 
@@ -83,4 +96,30 @@ a {
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #171717;
+  --sidebar: #111111;
+  --surface: #212121;
+  --surface-raised: #292929;
+  --surface-subtle: #242424;
+  --hover: #303030;
+  --selected: #3b3b3b;
+  --ink: #ededed;
+  --muted: #b0b0b0;
+  --quiet: #888888;
+  --line: #373737;
+  --line-strong: #808080;
+  --accent: #ededed;
+  --on-accent: #171717;
+  --accent-soft: #333333;
+  --focus: #f5f5f5;
+  --overlay: rgb(0 0 0 / 60%);
+  --skeleton-base: #303030;
+  --skeleton-highlight: #414141;
+  --mono-icon: brightness(0) invert(0.93);
+  --tooltip: #e5e5e5;
+  --on-tooltip: #171717;
 }

@@ -4,8 +4,8 @@
   overflow-wrap: anywhere;
   padding: 7px 11px;
   border-radius: 14px;
-  background: #303238;
-  color: #fff;
+  background: var(--tooltip);
+  color: var(--on-tooltip);
   font-size: 12px;
   font-weight: 400;
   line-height: 1.5;

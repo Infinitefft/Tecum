@@ -28,3 +28,26 @@
     inset 0 1px 2px rgb(255 255 255 / 85%),
     inset 0 -1px 2px rgb(48 64 86 / 5%);
 }
+
+/* Only the material changes; refraction filters and motion keep their own lifecycle. */
+:root[data-theme='dark'] .glass {
+  --glass-border: rgb(255 255 255 / 16%);
+  --glass-fill: linear-gradient(170deg, #292929eb, #242424eb);
+  --glass-shadow: 0 0 0 0.5px #ffffff16, 0 10px 24px -10px #0008, inset 0 1px 2px #ffffff26;
+}
+
+:root[data-theme='dark'] .glass-clear {
+  --glass-fill: transparent;
+  --glass-border: rgb(255 255 255 / 24%);
+  --glass-shadow: 0 0 0 0.6px #ffffff30, 0 10px 15px -8px #0006, inset 0 1px 2px #ffffff55;
+}
+
+:root[data-theme='dark'] .creation-parameter-popover {
+  --glass-fill: linear-gradient(155deg, #292929e6, #242424d9);
+}
+
+:root[data-theme='dark'] .creation-resolution-glass {
+  --glass-fill: linear-gradient(180deg,
+    rgb(75 75 75 / calc(0.98 * var(--silver))),
+    rgb(59 59 59 / calc(0.88 * var(--silver))));
+}

@@ -7,7 +7,7 @@
 
 .label {
   min-width: 0;
-  color: #000;
+  color: var(--ink);
   font-size: 0.9375rem;
   font-weight: 500;
   line-height: 1.6;
@@ -20,11 +20,11 @@
   min-width: 0;
   min-height: 40px;
   padding: 0.4375rem 0.75rem;
-  border: 1px solid #dedede;
+  border: 1px solid var(--line);
   border-radius: 0.625rem;
   outline: none;
-  background: #fff;
-  color: #171717;
+  background: var(--surface);
+  color: var(--ink);
   font: inherit;
   font-size: 0.9375rem;
   line-height: 1.5;
@@ -32,24 +32,24 @@
 }
 
 .input::placeholder {
-  color: #737373;
+  color: var(--muted);
   opacity: 1;
 }
 
 .input:hover {
-  border-color: #a3a3a3;
+  border-color: var(--line);
 }
 
 .input[aria-invalid='true'] {
-  border-color: #737373;
+  border-color: var(--line-strong);
 }
 
 .input:focus {
-  border-color: #171717;
+  border-color: var(--line-strong);
 }
 
 .error {
-  color: #525252;
+  color: var(--muted);
   font-size: 0.75rem;
   line-height: 1.5;
   overflow-wrap: anywhere;
