@@ -1,12 +1,12 @@
 /* 只定义材质。尺寸、圆角、布局和命中区域由使用方决定。 */
 :where(.glass) {
   --glass-decoration: none;
-  --glass-border: #dce1eb;
+  --glass-border: rgb(255 255 255 / 78%);
   --glass-fill: linear-gradient(170deg, #ffffffeb, #fafbfeeb);
   --glass-filter: blur(16px);
   --glass-shadow:
-    0 12px 32px -8px #2e45652b, 0 2px 5px #263e5b08,
-    inset 0 0 2px 2px #fff, inset 0 7px 20px #bfc8db24;
+    0 0 0 0.5px #23365026, 0 10px 24px -10px #2e45652b,
+    inset 0 1px 2px #fff;
 }
 
 .glass {
@@ -18,12 +18,13 @@
 }
 
 .glass-clear {
+  --glass-decoration: radial-gradient(ellipse 38% 12% at 50% 0%, #ffffffcb, transparent);
   --glass-fill: transparent;
   --glass-filter: none;
-  --glass-border: rgb(255 255 255 / 82%);
+  --glass-border: rgb(255 255 255 / 52%);
   --glass-shadow:
-    0 0 0 1px rgb(35 54 80 / 14%),
-    0 12px 32px -8px rgb(46 69 101 / 20%),
-    inset 0 0 0 1px rgb(255 255 255 / 58%),
-    inset 0 0 5px 1px rgb(95 119 155 / 14%);
+    0 0 0 0.6px rgb(35 54 80 / 19%),
+    0 10px 15px -8px rgb(35 48 69 / 16%),
+    inset 0 1px 2px rgb(255 255 255 / 85%),
+    inset 0 -1px 2px rgb(48 64 86 / 5%);
 }

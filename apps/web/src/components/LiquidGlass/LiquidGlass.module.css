@@ -4,13 +4,13 @@
   box-sizing: border-box;
   border-radius: inherit;
   /* 退场时保留折射，让白色逐渐覆盖轨道，避免突然露出硬分界。 */
-  --glass-border: rgb(63 74 96 / calc(0.18 + var(--glass-amount, 0) * 0.1));
+  --glass-border: rgb(63 74 96 / 18%);
   --glass-fill: rgb(255 255 255 / calc(1 - var(--glass-amount, 0)));
   --glass-filter: var(--glass-refraction, none);
   --glass-shadow:
-    0 1px 2px rgb(29 39 58 / 12%),
-    0 3px 7px rgb(29 39 58 / 12%),
-    0 5px 10px -4px rgb(29 39 58 / calc(var(--glass-amount, 0) * 0.16));
+    0 1px 2px rgb(29 39 58 / calc(0.12 - var(--glass-amount, 0) * 0.08)),
+    0 3px 7px rgb(29 39 58 / calc(0.12 - var(--glass-amount, 0) * 0.07)),
+    0 7px 8px -5px rgb(29 39 58 / calc(var(--glass-amount, 0) * 0.18));
   --glass-state-scale: calc(
     var(--glass-rest-scale, 1) +
     (1 - var(--glass-rest-scale, 1)) * var(--glass-amount, 0)

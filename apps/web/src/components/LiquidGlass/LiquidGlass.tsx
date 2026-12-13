@@ -16,6 +16,7 @@ interface LiquidGlassProps {
 interface RefractionTexture {
   width: number;
   height: number;
+  scale: number;
   url: string;
 }
 
@@ -49,7 +50,7 @@ function useRefraction(enabled: boolean, displacementRef?: RefObject<SVGFEDispla
       const context = canvas.getContext('2d');
       if (!context) return;
       context.putImageData(new ImageData(map.data, map.width, map.height), 0, 0);
-      setTexture({ width, height, url: canvas.toDataURL() });
+      setTexture({ width, height, scale: map.scale, url: canvas.toDataURL() });
     }
 
     updateTexture();
@@ -82,7 +83,8 @@ function useRefraction(enabled: boolean, displacementRef?: RefObject<SVGFEDispla
               ref={displacementRef}
               in='SourceGraphic'
               in2='normals'
-              scale={displacementRef ? 1.5 : 9}
+              data-scale={texture.scale}
+              scale={texture.scale}
               xChannelSelector='R'
               yChannelSelector='G'
             />

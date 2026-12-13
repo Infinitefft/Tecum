@@ -32,10 +32,11 @@ export function useLiquidGlassMotion(active: boolean) {
       element.style.setProperty('--glass-scale-y', (1 + press * 0.12 - stretch * 0.06).toFixed(4));
       element.style.setProperty('--glass-light-x', `${(50 + flow * 24).toFixed(2)}%`);
       element.style.setProperty('--glass-light-angle', `${(180 + flow * 12).toFixed(2)}deg`);
-      displacementRef.current?.setAttribute(
-        'scale',
-        (amount * 9 + stretch * 1.5).toFixed(3),
-      );
+      const lens = displacementRef.current;
+      if (lens) {
+        const strength = amount * (1 + stretch * 0.12);
+        lens.setAttribute('scale', (Number(lens.dataset.scale) * strength).toFixed(3));
+      }
     }
 
     function tick(time: number) {

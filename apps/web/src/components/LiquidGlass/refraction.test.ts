@@ -26,15 +26,25 @@ describe('rounded glass refraction map', () => {
     expect(first.data[offset + 1]).toBeLessThan(128);
   });
 
-  it('concentrates refraction in the rim and continues normals across the silhouette', () => {
+  it('spreads refraction over the shoulder without mirroring the outer edge', () => {
     const map = createRefractionMap(48, 32, 16);
     const red = (x: number, y: number) => map.data[(y * map.width + x) * 4];
-    // 距侧边约 7px 已恢复通透中心，靠边约 1px 仍有明确折射。
-    expect(red(14, 32)).toBe(128);
-    expect(red(2, 32)).toBeLessThan(64);
-    // 圆角裁切线外的法线仍连续，滤镜采样时不会突然混入中性色。
-    expect(red(0, 0)).toBeLessThan(128);
-    expect(map.data[1]).toBeLessThan(128);
+    // 32px 高的滑块在距边缘 7px 处仍有牵拉，约 11px 后恢复透明。
+    expect(red(14, 32)).toBeLessThan(128);
+    expect(red(22, 32)).toBe(128);
+    expect(red(8, 32)).toBeLessThan(red(0, 32));
+    expect(red(8, 32)).toBeLessThan(red(14, 32));
+    expect(red(0, 0)).toBe(128);
+    expect(map.data[1]).toBe(128);
+  });
+
+  it('scales the bend with the curved rim and keeps a flat center', () => {
+    const small = createRefractionMap(48, 32, 16);
+    const large = createRefractionMap(96, 64, 32);
+    expect(large.scale).toBeCloseTo(2 * small.scale);
+    expect(createRefractionMap(96, 64, 8).scale).toBeLessThan(small.scale);
+    const center = ((large.height / 2) * large.width + large.width / 2) * 4;
+    expect([...large.data.slice(center, center + 2)]).toEqual([128, 128]);
   });
 
   it('bounds texture size for large surfaces', () => {
