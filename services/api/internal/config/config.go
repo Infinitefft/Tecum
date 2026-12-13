@@ -15,6 +15,7 @@ import (
 const minimumJWTSecretLength = 32
 
 type Config struct {
+	SMS                 SMSConfig
 	OSS                 OSSConfig
 	AppEnv              string
 	HTTPAddr            string
@@ -61,6 +62,10 @@ func Load() (Config, error) {
 	}
 
 	var err error
+	cfg.SMS, err = loadSMS()
+	if err != nil {
+		return Config{}, err
+	}
 	if cfg.DBMaxOpenConns, err = positiveIntEnv("DB_MAX_OPEN_CONNS", 20); err != nil {
 		return Config{}, err
 	}

@@ -27,10 +27,7 @@ func TestFileHTTPFlow(t *testing.T) {
 	}
 	cfg := config.Config{JWTAccessSecret: strings.Repeat("s", 32), JWTIssuer: "test"}
 	tokens := auth.NewTokenManager(cfg.JWTAccessSecret, cfg.JWTIssuer, "test", time.Hour)
-	authService, err := auth.NewService(authRepo, tokens, time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
+	authService := auth.NewService(authRepo, tokens, time.Hour,nil,nil)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	authHandler, err := auth.NewHandler(authService, config.Config{}, logger)
 	if err != nil {

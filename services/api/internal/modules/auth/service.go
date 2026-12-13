@@ -9,7 +9,6 @@ import (
 
 	apperrors "github.com/Infinitefft/Eterion/services/api/internal/shared/errors"
 	"github.com/google/uuid"
-	"golang.org/x/text/unicode/norm"
 )
 
 type AuthResult struct {
@@ -28,92 +27,73 @@ type Service struct {
 	repository Repository
 	tokens     *TokenManager
 	refreshTTL time.Duration
-	dummyHash  string
+	sms        SMS
+	phones     map[string]bool
 	now        func() time.Time
 }
 
-func NewService(repository Repository, tokens *TokenManager, refreshTTL time.Duration) (*Service, error) {
-	dummyHash, err := HashPassword("eterion-dummy-password")
-	if err != nil {
-		return nil, err
-	}
+func NewService(repository Repository, tokens *TokenManager, refreshTTL time.Duration, sms SMS, phones map[string]bool) *Service {
 	return &Service{
 		repository: repository,
 		tokens:     tokens,
 		refreshTTL: refreshTTL,
-		dummyHash:  dummyHash,
+		sms:        sms,
+		phones:     phones,
 		now:        func() time.Time { return time.Now().UTC() },
-	}, nil
+	}
 }
 
-func (s *Service) Register(ctx context.Context, request RegisterRequest) (*AuthResult, error) {
-	now := s.now()
-	phone := normalizePhone(request.Phone)
-	nickname := displayNickname(request.Nickname)
-	passwordHash, err := HashPassword(request.Password)
-	if err != nil {
-		return nil, err
+func (s *Service) SendSMS(ctx context.Context, phone string) error {
+	phone = strings.TrimSpace(phone)
+	if !s.phones[phone] {
+		return phoneNotAllowedError()
 	}
-
-	user := &User{
-		ID:                 uuid.New(),
-		Phone:              phone,
-		Nickname:           nickname,
-		NicknameNormalized: normalizeNickname(nickname),
-		PasswordHash:       &passwordHash,
-		Status:             UserStatusActive,
-		AuthProvider:       AuthProviderLocal,
-		CreatedAt:          now,
-		UpdatedAt:          now,
-	}
-	result, session, refreshRecord, err := s.newSession(user, now)
-	if err != nil {
-		return nil, err
-	}
-	if err := s.repository.CreateUserAndSession(ctx, user, session, refreshRecord); err != nil {
-		if errors.Is(err, ErrPhoneExists) {
-			return nil, apperrors.New(
-				http.StatusConflict,
-				"AUTH_PHONE_EXISTS",
-				"该手机号已被注册",
-				"LOGIN_OR_USE_ANOTHER_PHONE",
-			)
-		}
-		if errors.Is(err, ErrNicknameExists) {
-			return nil, apperrors.New(
-				http.StatusConflict,
-				"AUTH_NICKNAME_EXISTS",
-				"该昵称已被使用",
-				"CHOOSE_ANOTHER_NICKNAME",
-			)
-		}
-		return nil, err
-	}
-	return result, nil
+	return s.sms.Send(ctx, phone)
 }
 
 func (s *Service) Login(ctx context.Context, request LoginRequest) (*AuthResult, error) {
-	user, err := s.repository.FindUserByPhone(ctx, normalizePhone(request.Phone))
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
-			_ = CheckPassword(s.dummyHash, request.Password)
-			return nil, invalidCredentialsError()
-		}
+	phone := strings.TrimSpace(request.Phone)
+	if !s.phones[phone] {
+		return nil, phoneNotAllowedError()
+	}
+	if err := s.sms.Verify(ctx, phone, request.Code); err != nil {
 		return nil, err
 	}
-	if user.PasswordHash == nil || !CheckPassword(*user.PasswordHash, request.Password) {
-		return nil, invalidCredentialsError()
+	user, err := s.repository.FindUserByPhone(ctx, phone)
+	if errors.Is(err, ErrNotFound) {
+		now := s.now()
+		id := uuid.New()
+		user = &User{
+			ID: id, Phone: phone,
+			Nickname:  "Tecum用户" + strings.ToUpper(id.String()[:6]),
+			Status:    UserStatusActive,
+			CreatedAt: now, UpdatedAt: now,
+		}
+		result, session, record, createErr := s.newSession(user, now)
+		if createErr != nil {
+			return nil, createErr
+		}
+		err = s.repository.CreateUserAndSession(ctx, user, session, record)
+		if err == nil {
+			return result, nil
+		}
+		if !errors.Is(err, ErrPhoneExists) {
+			return nil, err
+		}
+		// 并发首次登录时，使用已提交的用户重新签发会话。
+		user, err = s.repository.FindUserByPhone(ctx, phone)
+	}
+	if err != nil {
+		return nil, err
 	}
 	if user.Status != UserStatusActive {
-		return nil, invalidCredentialsError()
+		return nil, accountDisabledError()
 	}
-
-	now := s.now()
-	result, session, refreshRecord, err := s.newSession(user, now)
+	result, session, record, err := s.newSession(user, s.now())
 	if err != nil {
 		return nil, err
 	}
-	if err := s.repository.CreateSession(ctx, session, refreshRecord); err != nil {
+	if err = s.repository.CreateSession(ctx, session, record); err != nil {
 		return nil, err
 	}
 	return result, nil
@@ -325,25 +305,8 @@ func makeAuthResult(
 	}
 }
 
-func normalizePhone(phone string) string {
-	return strings.TrimSpace(phone)
-}
-
-func displayNickname(nickname string) string {
-	return strings.TrimSpace(norm.NFKC.String(nickname))
-}
-
-func normalizeNickname(nickname string) string {
-	return strings.ToLower(displayNickname(nickname))
-}
-
-func invalidCredentialsError() *apperrors.Error {
-	return apperrors.New(
-		http.StatusUnauthorized,
-		"AUTH_INVALID_CREDENTIALS",
-		"账号或密码错误",
-		"CHECK_CREDENTIALS",
-	)
+func phoneNotAllowedError() *apperrors.Error {
+	return apperrors.New(http.StatusForbidden, "AUTH_PHONE_NOT_ALLOWED", "当前手机号暂未开放登录", "USE_ANOTHER_PHONE")
 }
 
 func invalidRefreshError() *apperrors.Error {

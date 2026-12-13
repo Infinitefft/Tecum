@@ -9,20 +9,15 @@ import (
 const (
 	UserStatusActive   = "active"
 	UserStatusDisabled = "disabled"
-	AuthProviderLocal  = "local"
 )
 
 type User struct {
-	ID                 uuid.UUID `gorm:"type:uuid;primaryKey"`
-	Phone              string    `gorm:"uniqueIndex"`
-	Nickname           string
-	NicknameNormalized string `gorm:"uniqueIndex"`
-	PasswordHash       *string
-	Status             string
-	AuthProvider       string
-	ExternalSubject    *string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	ID        uuid.UUID `gorm:"type:uuid;primaryKey"`
+	Phone     string    `gorm:"uniqueIndex"`
+	Nickname  string
+	Status    string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 func (User) TableName() string { return "users" }

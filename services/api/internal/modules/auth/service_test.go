@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -98,10 +99,7 @@ func newAuthTestService(t *testing.T) (*Service, *authTestRepository, string, ti
 		session: &AuthSession{ID: sessionID, UserID: userID, ExpiresAt: now.Add(24 * time.Hour)},
 		user:    &User{ID: userID, Phone: "13800138000", Nickname: "Tester", Status: UserStatusActive},
 	}
-	service, err := NewService(repository, NewTokenManager("test-secret-with-at-least-thirty-two-characters", "test", "web", 15*time.Minute), 24*time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
+	service := NewService(repository, NewTokenManager("test-secret-with-at-least-thirty-two-characters", "test", "web", 15*time.Minute), 24*time.Hour, nil, nil)
 	service.now = func() time.Time { return now }
 	return service, repository, rawToken, now
 }
@@ -293,5 +291,135 @@ func TestRefreshAndLogoutHTTP(t *testing.T) {
 	router.ServeHTTP(response, request)
 	if response.Code != http.StatusNoContent || response.Header().Get("Set-Cookie") == "" {
 		t.Fatalf("missing-cookie logout should be idempotent, got %d / %q", response.Code, response.Header().Get("Set-Cookie"))
+	}
+}
+
+type loginRepository struct {
+	*authTestRepository
+	conflict *User
+}
+
+func (r *loginRepository) FindUserByPhone(_ context.Context, phone string) (*User, error) {
+	if r.user == nil || r.user.Phone != phone {
+		return nil, ErrNotFound
+	}
+	return r.user, nil
+}
+
+func (r *loginRepository) CreateUserAndSession(ctx context.Context, u *User, s *AuthSession, rt *RefreshToken) error {
+	if r.conflict != nil {
+		r.user = r.conflict
+		return ErrPhoneExists
+	}
+	r.user = u
+	return r.CreateSession(ctx, s, rt)
+}
+
+func (r *loginRepository) CreateSession(_ context.Context, s *AuthSession, rt *RefreshToken) error {
+	r.session = s
+	r.tokens[rt.TokenHash] = rt
+	return nil
+}
+
+func TestSMSLoginHTTP(t *testing.T) {
+	service, repo, _, _ := newAuthTestService(t)
+	original := repo.user
+	repo.user = nil
+	repo.session = nil
+	loginRepo := &loginRepository{authTestRepository: repo}
+	service.repository = loginRepo
+	service.phones = map[string]bool{original.Phone: true}
+
+	// Exercise the official SDK without sending an SMS.
+	calls := make(chan string, 10)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		action := r.Header.Get("X-Acs-Action")
+		calls <- action
+		if r.FormValue("PhoneNumber") != original.Phone {
+			t.Error("unexpected phone")
+		}
+		switch action {
+		case "SendSmsVerifyCode":
+			if r.FormValue("Interval") != "60" || r.FormValue("ValidTime") != "300" || r.FormValue("TemplateParam") != `{"code":"##code##","min":"5"}` {
+				t.Error("unexpected SMS parameters")
+			}
+			io.WriteString(w, `{"Code":"OK","Success":true}`)
+		case "CheckSmsVerifyCode":
+			switch r.FormValue("VerifyCode") {
+			case "012345":
+				io.WriteString(w, `{"Code":"OK","Success":true,"Model":{"VerifyResult":"PASS"}}`)
+			case "111111":
+				io.WriteString(w, `{"Code":"OK","Success":true,"Model":{"VerifyResult":"UNKNOWN"}}`)
+			case "222222":
+				w.WriteHeader(400)
+				io.WriteString(w, `{"Code":"FREQUENCY_FAIL","Message":"limit"}`)
+			default:
+				io.WriteString(w, `{"Code":"OK","Success":true}`)
+			}
+		default:
+			t.Error("unexpected API action")
+		}
+	}))
+	defer server.Close()
+	sms, err := NewAliyunSMS(config.SMSConfig{AccessKeyID: "test", AccessKeySecret: "test", SignName: "test", TemplateCode: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	protocol, endpoint := "http", server.Listener.Addr().String()
+	client := sms.(*aliyunSMS).client
+	client.Protocol = &protocol
+	client.Endpoint = &endpoint
+	service.sms = sms
+
+	h, err := NewHandler(service, config.Config{RefreshCookieName: "rt"}, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := gin.New()
+	h.RegisterRoutes(engine.Group("/api"))
+	post := func(path, body string, status int) *httptest.ResponseRecorder {
+		t.Helper()
+		res := httptest.NewRecorder()
+		engine.ServeHTTP(res, httptest.NewRequest(http.MethodPost, "/api/auth/"+path, strings.NewReader(body)))
+		if res.Code != status {
+			t.Fatalf("%s expected %d got %d", path, status, res.Code)
+		}
+		return res
+	}
+	post("register", "{}", 404)
+	post("login", `{"phone":"13800138000","password":"old-password"}`, 400)
+	post("sms/send", `{"phone":"13900000000"}`, 403)
+	post("login", `{"phone":"13900000000","code":"012345"}`, 403)
+	if len(calls) != 0 {
+		t.Fatal("blocked request reached provider")
+	}
+	res := post("sms/send", `{"phone":"13800138000"}`, 200)
+	if !strings.Contains(res.Body.String(), `"retry_after":60`) || len(calls) != 1 || <-calls != "SendSmsVerifyCode" {
+		t.Fatal("send failed")
+	}
+	post("login", `{"phone":"13800138000","code":"111111"}`, 401)
+	post("login", `{"phone":"13800138000","code":"222222"}`, 429)
+	post("login", `{"phone":"13800138000","code":"333333"}`, 503)
+	if repo.user != nil || repo.session != nil {
+		t.Fatal("unverified login")
+	}
+	const valid = `{"phone":"13800138000","code":"012345"}`
+	res = post("login", valid, 200)
+	if repo.user == nil || repo.user.Nickname == "" || repo.session.UserID != repo.user.ID || !strings.Contains(res.Body.String(), "access_token") || !strings.Contains(res.Header().Get("Set-Cookie"), "HttpOnly") {
+		t.Fatal("missing user or credentials")
+	}
+	first, session := repo.user, repo.session
+	post("login", valid, 200)
+	if repo.user != first || repo.session == session {
+		t.Fatal("returning login must reuse user with new session")
+	}
+	first.Status = UserStatusDisabled
+	post("login", valid, 403)
+	repo.user = nil
+	loginRepo.conflict = original
+	post("login", valid, 200)
+	if repo.session.UserID != original.ID {
+		t.Fatal("concurrent creation must reuse committed user")
 	}
 }

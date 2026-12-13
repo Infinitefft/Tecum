@@ -4,11 +4,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/Infinitefft/Eterion/services/api/internal/config"
 	apperrors "github.com/Infinitefft/Eterion/services/api/internal/shared/errors"
@@ -18,8 +15,6 @@ import (
 )
 
 const maxCredentialsBodyBytes = 64 << 10
-
-var phonePattern = regexp.MustCompile(`^1[3-9][0-9]{9}$`)
 
 type Handler struct {
 	service   *Service
@@ -32,28 +27,7 @@ type Handler struct {
 func NewHandler(service *Service, cfg config.Config, logger *slog.Logger) (*Handler, error) {
 	validate := validator.New()
 	if err := validate.RegisterValidation("phone", func(field validator.FieldLevel) bool {
-		return phonePattern.MatchString(strings.TrimSpace(field.Field().String()))
-	}); err != nil {
-		return nil, err
-	}
-	if err := validate.RegisterValidation("nickname", func(field validator.FieldLevel) bool {
-		nickname := displayNickname(field.Field().String())
-		length := utf8.RuneCountInString(nickname)
-		if length < 2 || length > 32 {
-			return false
-		}
-		for _, character := range nickname {
-			if unicode.IsControl(character) {
-				return false
-			}
-		}
-		return true
-	}); err != nil {
-		return nil, err
-	}
-	if err := validate.RegisterValidation("password", func(field validator.FieldLevel) bool {
-		length := len([]byte(field.Field().String()))
-		return length >= 8 && length <= 72
+		return config.ValidPhone(strings.TrimSpace(field.Field().String()))
 	}); err != nil {
 		return nil, err
 	}
@@ -68,25 +42,23 @@ func NewHandler(service *Service, cfg config.Config, logger *slog.Logger) (*Hand
 
 func (h *Handler) RegisterRoutes(group *gin.RouterGroup) {
 	authGroup := group.Group("/auth")
-	authGroup.POST("/register", h.Register)
+	authGroup.POST("/sms/send", h.SendSMS)
 	authGroup.POST("/login", h.Login)
 	authGroup.POST("/refresh", h.Refresh)
 	authGroup.GET("/me", h.RequireAccessToken(), h.Me)
 	authGroup.POST("/logout", h.Logout)
 }
 
-func (h *Handler) Register(c *gin.Context) {
-	var request RegisterRequest
+func (h *Handler) SendSMS(c *gin.Context) {
+	var request SendSMSRequest
 	if !h.bindRequest(c, &request) {
 		return
 	}
-	result, err := h.service.Register(c.Request.Context(), request)
-	if err != nil {
+	if err := h.service.SendSMS(c.Request.Context(), request.Phone); err != nil {
 		h.handleError(c, err)
 		return
 	}
-	h.setRefreshCookie(c, result.RefreshToken, result.RefreshExpiresAt)
-	response.JSON(c, http.StatusCreated, result.Response)
+	response.JSON(c, http.StatusOK, gin.H{"retry_after": smsInterval})
 }
 
 func (h *Handler) Login(c *gin.Context) {
@@ -186,10 +158,8 @@ func validationFields(err error) map[string]string {
 		switch fieldError.Field() {
 		case "Phone":
 			fields["phone"] = "手机号须为有效的中国大陆 11 位手机号码"
-		case "Nickname":
-			fields["nickname"] = "昵称须为 2-32 个字符且不能包含控制字符"
-		case "Password":
-			fields["password"] = "密码长度须为 8-72 字节"
+		case "Code":
+			fields["code"] = "验证码须为 6 位数字"
 		}
 	}
 	return fields

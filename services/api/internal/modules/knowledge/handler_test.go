@@ -65,10 +65,7 @@ func TestCreateKnowledgeBase(t *testing.T) {
 		session: auth.AuthSession{ID: sessionID, UserID: userID, ExpiresAt: time.Now().Add(time.Hour)},
 	}
 	tokens := auth.NewTokenManager(strings.Repeat("t", 32), "test", "test", time.Hour)
-	authService, err := auth.NewService(authRepo, tokens, time.Hour)
-	if err != nil {
-		t.Fatal(err)
-	}
+	authService := auth.NewService(authRepo, tokens, time.Hour,nil,nil)
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	authHandler, err := auth.NewHandler(authService, config.Config{}, logger)
 	if err != nil {

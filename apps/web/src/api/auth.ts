@@ -1,15 +1,24 @@
 import { apiClient, publicApiClient } from '@/api/client';
 import { useAuthStore } from '@/store/auth-store';
 import type { ApiResponse } from '@/types/api';
-import type { AuthSession, AuthUser, LoginRequest, RegisterRequest } from '@/types/auth';
+import type {
+  AuthSession,
+  AuthUser,
+  LoginRequest,
+  SendSMSRequest,
+  SendSMSResponse,
+} from '@/types/auth';
 
-/** 注册新用户；成功后后端会同时创建会话，因此返回值可直接用于登录。 */
-export async function register(payload: RegisterRequest) {
-  const response = await publicApiClient.post<ApiResponse<AuthSession>>('/auth/register', payload);
+/** 发送登录验证码；倒计时以服务端返回的秒数为准。 */
+export async function sendSMS(payload: SendSMSRequest) {
+  const response = await publicApiClient.post<ApiResponse<SendSMSResponse>>(
+    '/auth/sms/send',
+    payload,
+  );
   return response.data.data;
 }
 
-/** 使用手机号和密码登录，并返回需要写入认证 Store 的会话信息。 */
+/** 验证手机号与验证码，首次成功时后端自动注册。 */
 export async function login(payload: LoginRequest) {
   const response = await publicApiClient.post<ApiResponse<AuthSession>>('/auth/login', payload);
   return response.data.data;

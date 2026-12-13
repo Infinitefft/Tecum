@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-import type { AuthSession, AuthUser } from '@/types/auth';
+import type { AuthSession, AuthUser, SendSMSResponse } from '@/types/auth';
 
 /** 应用启动时恢复登录状态的执行阶段。 */
 export type AuthBootstrapStatus = 'pending' | 'ready' | 'error';
@@ -18,6 +18,9 @@ type AuthState = {
   bootstrapStatus: AuthBootstrapStatus;
   /** 身份建立或退出时递增，防止旧请求覆盖新会话；普通 AT 续期不递增。 */
   sessionVersion: number;
+  isSendingSms: boolean;
+  smsRetryAt: number;
+  requestLoginCode: (send: () => Promise<SendSMSResponse>) => Promise<boolean>;
   /** 建立新的登录身份，包括同一账号重新登录。 */
   setSession: (session: AuthSession) => void;
   /** 原子清空本地认证会话。 */
@@ -26,12 +29,45 @@ type AuthState = {
   setBootstrapStatus: (status: AuthBootstrapStatus) => void;
 };
 
+const smsStorageKey = 'tecum.smsRetryAt';
+
+function readSmsRetryAt() {
+  try {
+    const retryAt = Number(localStorage.getItem(smsStorageKey));
+    return Number.isSafeInteger(retryAt) && retryAt > Date.now() ? retryAt : 0;
+  } catch {
+    return 0;
+  }
+}
+
 /** 认证 Store；拦截器通过 getState() 读取，React 组件通过 selector 订阅。 */
-export const useAuthStore = create<AuthState>()((set) => ({
+export const useAuthStore = create<AuthState>()((set, get) => ({
   accessToken: null,
   user: null,
   bootstrapStatus: 'pending',
   sessionVersion: 0,
+  // 发送和冷却跨弹窗及登录会话保留，避免关闭弹窗或退出登录后重复发送。
+  isSendingSms: false,
+  smsRetryAt: readSmsRetryAt(),
+  requestLoginCode: async (send) => {
+    const { isSendingSms, smsRetryAt } = get();
+    if (isSendingSms || smsRetryAt > Date.now()) return false;
+
+    set({ isSendingSms: true });
+    try {
+      const result = await send();
+      const retryAt = Date.now() + result.retry_after * 1000;
+      set({ smsRetryAt: retryAt });
+      try {
+        localStorage.setItem(smsStorageKey, String(retryAt));
+      } catch {
+        // Storage may be disabled. Keep the cooldown in memory.
+      }
+      return true;
+    } finally {
+      set({ isSendingSms: false });
+    }
+  },
   setSession: (session) =>
     set((state) => ({
       accessToken: session.access_token,
@@ -48,3 +84,14 @@ export const useAuthStore = create<AuthState>()((set) => ({
     })),
   setBootstrapStatus: (bootstrapStatus) => set({ bootstrapStatus }),
 }));
+
+if (typeof window !== 'undefined') {
+  const syncCooldown = (event: StorageEvent) => {
+    if (event.key === smsStorageKey || event.key === null) {
+      useAuthStore.setState({ smsRetryAt: readSmsRetryAt() });
+    }
+  };
+  window.addEventListener('storage', syncCooldown);
+  if (import.meta.hot)
+    import.meta.hot.dispose(() => window.removeEventListener('storage', syncCooldown));
+}

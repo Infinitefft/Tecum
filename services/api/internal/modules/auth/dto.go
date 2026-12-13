@@ -1,14 +1,12 @@
 package auth
 
-type RegisterRequest struct {
-	Phone    string `json:"phone" validate:"required,phone"`
-	Nickname string `json:"nickname" validate:"required,nickname"`
-	Password string `json:"password" validate:"required,password"`
+type SendSMSRequest struct {
+	Phone string `json:"phone" validate:"required,phone"`
 }
 
 type LoginRequest struct {
-	Phone    string `json:"phone" validate:"required,phone"`
-	Password string `json:"password" validate:"required,password"`
+	Phone string `json:"phone" validate:"required,phone"`
+	Code  string `json:"code" validate:"required,len=6,numeric"`
 }
 
 type UserResponse struct {

@@ -12,9 +12,8 @@ import (
 )
 
 var (
-	ErrNotFound       = errors.New("not found")
-	ErrPhoneExists    = errors.New("phone already exists")
-	ErrNicknameExists = errors.New("nickname already exists")
+	ErrNotFound    = errors.New("not found")
+	ErrPhoneExists = errors.New("phone already exists")
 )
 
 type Repository interface {
@@ -43,13 +42,9 @@ func (r *GormRepository) CreateUserAndSession(
 ) error {
 	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		if err := tx.Create(user).Error; err != nil {
-			if uniqueField, ok := uniqueViolationField(err); ok {
-				switch uniqueField {
-				case "phone":
-					return ErrPhoneExists
-				case "nickname":
-					return ErrNicknameExists
-				}
+			var pgErr *pgconn.PgError
+			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "users_phone_unique" {
+				return ErrPhoneExists
 			}
 			return fmt.Errorf("create user: %w", err)
 		}
@@ -133,19 +128,4 @@ func mapNotFound(err error) error {
 		return ErrNotFound
 	}
 	return err
-}
-
-func uniqueViolationField(err error) (string, bool) {
-	var pgErr *pgconn.PgError
-	if !errors.As(err, &pgErr) || pgErr.Code != "23505" {
-		return "", false
-	}
-	switch pgErr.ConstraintName {
-	case "users_phone_unique", "users_phone_key":
-		return "phone", true
-	case "users_nickname_normalized_unique", "users_nickname_normalized_key":
-		return "nickname", true
-	default:
-		return "", true
-	}
 }

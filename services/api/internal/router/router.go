@@ -95,10 +95,11 @@ func New(
 		cfg.JWTAudience,
 		cfg.AccessTokenTTL,
 	)
-	authService, err := auth.NewService(auth.NewRepository(db), tokenManager, cfg.RefreshTokenTTL)
+	sms, err := auth.NewAliyunSMS(cfg.SMS)
 	if err != nil {
-		return nil, nil, fmt.Errorf("initialize auth service: %w", err)
+		return nil, nil, fmt.Errorf("initialize SMS client: %w", err)
 	}
+	authService := auth.NewService(auth.NewRepository(db), tokenManager, cfg.RefreshTokenTTL, sms, cfg.SMS.Phones)
 	authHandler, err := auth.NewHandler(authService, cfg, logger)
 	if err != nil {
 		return nil, nil, fmt.Errorf("initialize auth handler: %w", err)

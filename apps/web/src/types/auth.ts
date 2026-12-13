@@ -9,7 +9,7 @@ export type AuthUser = {
 };
 
 /**
- * 登录、注册或刷新成功后的认证结果。
+ * 验证码登录或刷新成功后的认证结果。
  * Refresh Token 不属于该类型，它始终由后端写入 HttpOnly Cookie。
  */
 export type AuthSession = {
@@ -22,13 +22,17 @@ export type AuthSession = {
   user: AuthUser;
 };
 
-/** 登录接口请求体约束。 */
-export type LoginRequest = {
+/** 短信验证码发送请求。 */
+export type SendSMSRequest = {
   phone: string;
-  password: string;
 };
 
-/** 注册接口请求体约束，在登录字段基础上增加昵称。 */
-export type RegisterRequest = LoginRequest & {
-  nickname: string;
+export type SendSMSResponse = {
+  /** 距离允许再次发送的时间，单位为秒。 */
+  retry_after: number;
+};
+
+/** 验证码保留字符串形式，避免丢失开头的零。 */
+export type LoginRequest = SendSMSRequest & {
+  code: string;
 };

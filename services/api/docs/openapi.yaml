@@ -14,7 +14,7 @@ tags:
   - name: Health
     description: 服务健康状态
   - name: Auth
-    description: 注册、登录、JWT 鉴权、固定有效期 Refresh Token 续期和退出登录
+    description: 短信登录、JWT 鉴权、固定有效期 Refresh Token 续期和退出登录
   - name: Chat
     description: 对话、模型目录和实时消息接口
   - name: Knowledge
@@ -51,64 +51,48 @@ paths:
                   next_action: RETRY_LATER
                 request_id: 67b64aaa-5608-46c3-b7db-a7484576cf23
 
-  /api/auth/register:
+  /api/auth/sms/send:
     post:
       tags: [Auth]
-      operationId: register
-      summary: 使用手机号、昵称和密码注册
-      description: 注册成功后自动创建认证会话，通过 JSON 返回 AT，并通过 HttpOnly Cookie 返回 RT。
+      operationId: sendSMS
+      summary: 向白名单手机号发送登录验证码
       security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/RegisterRequest"
-            example:
-              phone: "13800138000"
-              nickname: Tecum用户
-              password: example-password
+              $ref: "#/components/schemas/SendSMSRequest"
       responses:
-        "201":
-          description: 注册并登录成功
-          headers:
-            Set-Cookie:
-              $ref: "#/components/headers/RefreshTokenCookie"
+        "200":
+          description: 已提交发送，retry_after 单位为秒
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/AuthSuccessResponse"
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      retry_after:
+                        type: integer
+                        example: 60
+                  request_id:
+                    type: string
         "400":
           $ref: "#/components/responses/ValidationError"
-        "409":
-          description: 手机号或昵称已被使用
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-              examples:
-                phoneExists:
-                  summary: 手机号已注册
-                  value:
-                    error:
-                      code: AUTH_PHONE_EXISTS
-                      message: 该手机号已被注册
-                      next_action: LOGIN_OR_USE_ANOTHER_PHONE
-                nicknameExists:
-                  summary: 昵称已使用
-                  value:
-                    error:
-                      code: AUTH_NICKNAME_EXISTS
-                      message: 该昵称已被使用
-                      next_action: CHOOSE_ANOTHER_NICKNAME
-        "500":
-          $ref: "#/components/responses/InternalError"
+        "403":
+          $ref: "#/components/responses/SMSForbidden"
+        "429":
+          $ref: "#/components/responses/SMSLimited"
+        "503":
+          $ref: "#/components/responses/SMSUnavailable"
 
   /api/auth/login:
     post:
       tags: [Auth]
       operationId: login
-      summary: 使用手机号和密码登录
+      summary: 手机号验证码登录，首次验证成功自动注册
       description: 验证成功后创建独立认证会话，通过 JSON 返回 AT，并通过 HttpOnly Cookie 返回 RT。
       security: []
       requestBody:
@@ -119,7 +103,7 @@ paths:
               $ref: "#/components/schemas/LoginRequest"
             example:
               phone: "13800138000"
-              password: example-password
+              code: "012345"
       responses:
         "200":
           description: 登录成功
@@ -133,16 +117,17 @@ paths:
         "400":
           $ref: "#/components/responses/ValidationError"
         "401":
-          description: 手机号或密码错误，或账号不可用
+          description: AUTH_SMS_CODE_INVALID，验证码错误或已过期
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
-              example:
-                error:
-                  code: AUTH_INVALID_CREDENTIALS
-                  message: 账号或密码错误
-                  next_action: CHECK_CREDENTIALS
+        "403":
+          $ref: "#/components/responses/SMSForbidden"
+        "429":
+          $ref: "#/components/responses/SMSLimited"
+        "503":
+          $ref: "#/components/responses/SMSUnavailable"
         "500":
           $ref: "#/components/responses/InternalError"
 
@@ -155,7 +140,7 @@ paths:
         从 `eterion_rt` HttpOnly Cookie 读取 RT，签发新 AT，响应 DTO 与登录相同。
         不轮换 RT、不延长其默认 30 天的绝对有效期，也不写入 Set-Cookie。
         历史轮换机制留下的已使用 RT 仍拒绝刷新，但不会因此撤销有效会话。
-        Swagger UI 与 API 同源，注册或登录成功后浏览器会自动保存 Cookie。
+        Swagger UI 与 API 同源，登录成功后浏览器会自动保存 Cookie。
       security:
         - refreshCookie: []
       responses:
@@ -600,12 +585,12 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 注册、登录或刷新成功后，通过 JSON 返回的 Access Token；默认有效 15 分钟。
+      description: 登录或刷新成功后，通过 JSON 返回的 Access Token；默认有效 15 分钟。
     refreshCookie:
       type: apiKey
       in: cookie
       name: eterion_rt
-      description: 登录或注册成功后由服务端设置的 HttpOnly Refresh Token Cookie；默认 30 天绝对有效期，刷新不轮换。
+      description: 登录成功后由服务端设置的 HttpOnly Refresh Token Cookie；默认 30 天绝对有效期，刷新不轮换。
 
   headers:
     RefreshTokenCookie:
@@ -674,6 +659,24 @@ components:
               code: AUTH_ACCOUNT_DISABLED
               message: 账号当前不可用，请联系管理员
               next_action: CONTACT_SUPPORT
+    SMSForbidden:
+      description: AUTH_PHONE_NOT_ALLOWED 或 AUTH_ACCOUNT_DISABLED
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    SMSLimited:
+      description: AUTH_SMS_SEND_LIMITED，操作过于频繁
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    SMSUnavailable:
+      description: AUTH_SMS_UNAVAILABLE，短信服务暂时不可用
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     ValidationError:
       description: 请求 JSON 或字段不符合约束
       content:
@@ -775,42 +778,25 @@ components:
           type: string
           format: uuid
 
-    RegisterRequest:
+    SendSMSRequest:
       type: object
-      required: [phone, nickname, password]
+      required: [phone]
       properties:
         phone:
           type: string
-          pattern: "^1[3-9][0-9]{9}$"
-          description: 中国大陆 11 位手机号码。
+          pattern: '^1[3-9][0-9]{9}$'
           example: "13800138000"
-        nickname:
-          type: string
-          minLength: 2
-          maxLength: 32
-          description: 昵称会执行 Unicode NFKC 规范化并按不区分大小写的值判重。
-          example: Tecum用户
-        password:
-          type: string
-          format: password
-          writeOnly: true
-          description: UTF-8 编码后必须为 8–72 字节。
-          example: example-password
 
     LoginRequest:
-      type: object
-      required: [phone, password]
-      properties:
-        phone:
-          type: string
-          pattern: "^1[3-9][0-9]{9}$"
-          example: "13800138000"
-        password:
-          type: string
-          format: password
-          writeOnly: true
-          description: UTF-8 编码后必须为 8–72 字节。
-          example: example-password
+      allOf:
+        - $ref: "#/components/schemas/SendSMSRequest"
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+              pattern: '^[0-9]{6}$'
+              example: "012345"
 
     UserResponse:
       type: object
