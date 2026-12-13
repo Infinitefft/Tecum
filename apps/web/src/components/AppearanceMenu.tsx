@@ -23,7 +23,7 @@ export function AppearanceMenu() {
         <DropdownMenu.Trigger asChild>
           <button
             type='button'
-            className='icon-button sidebar-toggle-button appearance-trigger'
+            className='workspace-icon-button sidebar-toggle-button appearance-trigger'
             aria-label={`切换主题，当前为${current.label}`}
           >
             <current.Icon size={21} aria-hidden='true' />

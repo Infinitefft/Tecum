@@ -54,8 +54,8 @@ function NewConversation() {
   );
 
   return (
-    <div className='new-conversation'>
-      <div className='new-conversation-content'>
+    <div className='chat-new-conversation'>
+      <div className='chat-new-conversation-content'>
         <div className='chat-interaction-shell'>
           <Suspense fallback={<div className='wake-field-loading' aria-hidden='true' />}>
             <WakeField />
@@ -65,11 +65,11 @@ function NewConversation() {
           <NewChatComposer ref={composerRef} />
         </div>
 
-        <div className='prompt-starters' role='group' aria-label='快捷提示词'>
+        <div className='chat-prompt-starters' role='group' aria-label='快捷提示词'>
           {promptStarters.map((starter) => (
             <button
               key={starter.title}
-              className='prompt-starter'
+              className='chat-prompt-starter'
               type='button'
               onClick={() => composerRef.current?.applyPromptStarter(starter.prompt)}
             >

@@ -179,9 +179,9 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     }
 
     return (
-      <div className='composer-dock'>
+      <div className='chat-new-composer-dock'>
         <form
-          className='composer'
+          className='chat-composer'
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
@@ -209,16 +209,16 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
             aria-describedby={submitError ? 'new-chat-submit-error' : undefined}
           />
 
-          <div className='composer-toolbar'>
-            <div className='composer-actions'>
+          <div className='chat-composer-toolbar'>
+            <div className='chat-composer-actions'>
               <MobileComposerTools polish={{ revision: polish.revision, notice: polish.notice, onToggle: polish.toggle, busy: polish.isPolishing, disabled: !user || !prompt.trim() || isSubmitting, onClick: () => { void polish.polish(); } }} />
-              <div className='composer-desktop-tools'>
+              <div className='chat-composer-desktop-tools'>
               <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || isSubmitting} onClick={() => { void polish.polish(); }} />
               </div>
               <ModelList value={selectedModelId} onChange={setSelectedModelId} disabled={isSubmitting || polish.isPolishing} />
 
               <button
-                className='send-button'
+                className='chat-send-button'
                 type='submit'
                 aria-label='发送消息'
                 disabled={!canSubmit}

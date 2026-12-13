@@ -297,7 +297,7 @@ export default function WakeField() {
       const visiblePlaneWidth = Math.min(width, interactionBounds.width);
       const visiblePlaneHeight = Math.min(height, interactionBounds.height);
       const visiblePlaneTop = bounds.top + (height - visiblePlaneHeight) / 2;
-      const composer = interactionElement.querySelector('.composer');
+      const composer = interactionElement.querySelector('.chat-composer');
       const composerTop = composer?.getBoundingClientRect().top ?? interactionBounds.top;
       camera.left = 0;
       camera.right = width;

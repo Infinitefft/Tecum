@@ -2,15 +2,15 @@
 
 ## 通用毛玻璃
 
-`Glass.css` 由全局样式入口加载。把 `glass` 加到现有元素上，宽高、圆角、内边距和布局由各自的样式管理。普通卡片不需要额外的 React 组件或动画状态。
+`Glass.css` 由全局样式入口加载。把 `liquid-glass-surface` 加到现有元素上，宽高、圆角、内边距和布局由各自的样式管理。普通卡片不需要额外的 React 组件或动画状态。
 
 ```tsx
-<section className={`glass ${styles.card}`}>{children}</section>
-<button type="button" className="glass">确认</button>
-<input className="glass" placeholder="描述画面" />
+<section className={`liquid-glass-surface ${styles.card}`}>{children}</section>
+<button type="button" className="liquid-glass-surface">确认</button>
+<input className="liquid-glass-surface" placeholder="描述画面" />
 ```
 
-材质只作用于添加类名的元素。卡片里需要独立玻璃效果的按钮也要加 `glass`。避免用不透明背景盖住材质。嵌套玻璃会各自采用默认材质。
+材质只作用于添加类名的元素。卡片里需要独立玻璃效果的按钮也要加 `liquid-glass-surface`。避免用不透明背景盖住材质。嵌套玻璃会各自采用默认材质。
 
 ## 玻璃容器
 
@@ -21,11 +21,11 @@ import { Glass } from '@/components/LiquidGlass/LiquidGlass';
 <Glass variant="frosted" className={styles.panel}>{children}</Glass>
 ```
 
-`Glass` 渲染为 div。默认的 `frosted` 和公共类 `glass` 一样，只使用 CSS。`clear` 中心透明，边缘复用滑块的折射贴图，不播放按压动画。不支持折射时保留透明背景和边缘高光。创作参数卡通过 Popover.Content 的 `asChild` 使用容器，避免额外布局层。
+`Glass` 渲染为 div。默认的 `frosted` 和公共类 `liquid-glass-surface` 一样，只使用 CSS。`clear` 中心透明，边缘复用滑块的折射贴图，不播放按压动画。不支持折射时保留透明背景和边缘高光。创作参数卡通过 Popover.Content 的 `asChild` 使用容器，避免额外布局层。
 
 ## 动态玻璃
 
-`LiquidGlass` 使用同一个 `glass` 类，通过局部变量定制按压时的透明度、边框、阴影和折射。仅在需要动态反馈时使用。
+`LiquidGlass` 使用同一个 `liquid-glass-surface` 类，通过局部变量定制按压时的透明度、边框、阴影和折射。仅在需要动态反馈时使用。
 
 装饰性液态玻璃表面。外部原生控件负责点击、拖动、键盘与无障碍语义，组件通过 `active` 接收按压状态。不给表面添加按钮角色，也不处理滑块的数值或提交行为。
 

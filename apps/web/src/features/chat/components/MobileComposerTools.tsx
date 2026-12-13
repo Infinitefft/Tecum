@@ -11,15 +11,15 @@ export function MobileComposerTools({ polish, context, compression }: {
   compression?: { disabled: boolean; busy: boolean; onClick: () => void };
 }) {
   return (
-    <div className='mobile-composer-tools'>
+    <div className='chat-mobile-composer-tools'>
       <DropdownMenu.Root modal={false}>
         <DropdownMenu.Trigger asChild>
-          <button className='mobile-composer-tool' type='button' aria-label='更多工具'>
+          <button className='chat-mobile-composer-tool' type='button' aria-label='更多工具'>
             {polish.busy || compression?.busy ? <LoaderCircle className='prompt-polish-spinner' size={20} /> : <MoreHorizontal size={22} />}
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className='mobile-composer-menu' side='top' align='start' sideOffset={10} collisionPadding={12}>
+          <DropdownMenu.Content className='chat-mobile-composer-menu' side='top' align='start' sideOffset={10} collisionPadding={12}>
             <DropdownMenu.Item disabled={polish.disabled || polish.busy} onSelect={polish.onClick}>
               <img src={polishIcon} width={22} height={22} alt='' />
               {polish.busy ? '正在润色' : '润色提示词'}
@@ -32,7 +32,7 @@ export function MobileComposerTools({ polish, context, compression }: {
             )}
             {context && <DropdownMenu.Item disabled={context.disabled} onSelect={context.onClick}><Gauge size={20} />查看上下文</DropdownMenu.Item>}
             {compression && <DropdownMenu.Item disabled={compression.disabled} onSelect={compression.onClick}><Minimize2 size={20} />{compression.busy ? '正在压缩' : '压缩上下文'}</DropdownMenu.Item>}
-            {polish.notice && <p className='mobile-composer-notice' role='status'>{polish.notice}</p>}
+            {polish.notice && <p className='chat-mobile-composer-notice' role='status'>{polish.notice}</p>}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

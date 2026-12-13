@@ -25,7 +25,7 @@ function getInitialSidebarState() {
 function RoundedComposeIcon() {
   return (
     <svg
-      className='compose-nav-icon'
+      className='workspace-compose-nav-icon'
       viewBox='0 0 24 24'
       fill='none'
       stroke='currentColor'
@@ -44,7 +44,7 @@ function RoundedComposeIcon() {
 function RoundedBookIcon() {
   return (
     <svg
-      className='rounded-nav-svg'
+      className='workspace-rounded-nav-svg'
       viewBox='0 0 24 24'
       fill='none'
       stroke='currentColor'
@@ -83,18 +83,18 @@ export function WorkspaceLayout() {
       <aside className='workspace-sidebar' aria-label='主导航' aria-hidden={!isSidebarOpen}>
         <header className='sidebar-header'>
           <NavLink
-            className='product-mark'
+            className='workspace-product-mark'
             to={routePaths.chat}
             aria-label='返回新会话'
             onClick={closeSidebarOnMobile}
           >
-            <span className='product-name'>Tecum</span>
+            <span className='workspace-product-name'>Tecum</span>
           </NavLink>
           <div className='sidebar-header-actions'>
             <AppearanceMenu />
             <AppTooltip side='bottom' label='隐藏侧边栏'>
               <button
-                className='icon-button sidebar-toggle-button'
+                className='workspace-icon-button sidebar-toggle-button'
                 type='button'
                 aria-label='隐藏侧边栏'
                 onClick={() => setIsSidebarOpen(false)}
@@ -166,7 +166,7 @@ export function WorkspaceLayout() {
             <AppearanceMenu />
             <AppTooltip side='bottom' label='显示侧边栏'>
               <button
-                className='icon-button sidebar-toggle-button'
+                className='workspace-icon-button sidebar-toggle-button'
                 type='button'
                 aria-label='显示侧边栏'
                 onClick={() => setIsSidebarOpen(true)}
@@ -175,7 +175,7 @@ export function WorkspaceLayout() {
               </button>
               </AppTooltip>
             <AppTooltip side='bottom' label='新会话'>
-              <NavLink className='icon-button sidebar-toggle-button' to={routePaths.chat}
+              <NavLink className='workspace-icon-button sidebar-toggle-button' to={routePaths.chat}
                 aria-label='新会话'>
                 <RoundedComposeIcon />
               </NavLink>

@@ -262,7 +262,7 @@ export function Composer({ threadId }: ComposerProps) {
               context={{ disabled: !user || !isThreadReady, onClick: () => setShowContextUsage((value) => !value) }}
               compression={{ disabled: !user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting || polish.isPolishing, busy: isCompacting, onClick: () => { void handleCompact(); } }}
             />
-            <div className='composer-desktop-tools'>
+            <div className='chat-composer-desktop-tools'>
             <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting} onClick={() => { void handlePolish(); }} />
             <AppTooltip label='查看上下文余量'>
             <button

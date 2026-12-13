@@ -105,7 +105,7 @@ export function Glass({ variant = 'frosted', className, style, children, ...prop
   return (
     <div
       {...props}
-      className={`glass${clear ? ' glass-clear' : ''}${className ? ` ${className}` : ''}`}
+      className={`liquid-glass-surface${clear ? ' liquid-glass-clear' : ''}${className ? ` ${className}` : ''}`}
       style={{ ...style, ...(filter ? { '--glass-filter': filter } : {}) }}
     >
       {children}
@@ -121,7 +121,7 @@ export function LiquidGlass({ active, className, style }: LiquidGlassProps) {
   return (
     <span
       ref={ref}
-      className={`glass ${styles.glass}${className ? ` ${className}` : ''}`}
+      className={`liquid-glass-surface ${styles.glass}${className ? ` ${className}` : ''}`}
       data-active={active}
       aria-hidden='true'
       style={{ ...style, ...(filter ? { '--glass-refraction': filter } : {}) }}
