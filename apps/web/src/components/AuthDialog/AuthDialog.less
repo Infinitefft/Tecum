@@ -199,6 +199,12 @@
     &::placeholder {
       color: var(--muted);
     }
+    &:autofill,
+    &:-webkit-autofill {
+      box-shadow: inset 0 0 0 50px var(--surface);
+      -webkit-text-fill-color: var(--ink);
+      caret-color: var(--ink);
+    }
   }
 }
 .auth-phone-prefix {

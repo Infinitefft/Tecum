@@ -15,7 +15,7 @@ import { useAuthStore } from '@/store/auth-store';
 
 import { CreationImage } from './CreationMessageContent';
 
-export function CreationWorks() {
+export function CreationWorks({ recommendations = false }: { recommendations?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const bootstrapStatus = useAuthStore((state) => state.bootstrapStatus);
@@ -45,6 +45,20 @@ export function CreationWorks() {
     } finally {
       setIsDeleting(false);
     }
+  }
+
+  if (recommendations) {
+    if (!user || !query.data?.length) return null;
+    return (
+      <Masonry gap={12} items={query.data.map((image) => ({
+        id: image.id,
+        content: (
+          <div className='creation-work'>
+            <CreationImage src={image.url} preview={false} />
+          </div>
+        ),
+      }))} />
+    );
   }
 
   if (bootstrapStatus === 'pending' || (user && query.isPending)) {

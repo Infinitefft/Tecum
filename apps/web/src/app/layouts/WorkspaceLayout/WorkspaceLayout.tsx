@@ -1,7 +1,8 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight, LoaderCircle, LogOut, RefreshCw, UserRound } from 'lucide-react';
-import { useState } from 'react';
+import { ChevronRight, LoaderCircle, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
+import { Dialog } from 'radix-ui';
+import { useRef, useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { logout } from '@/api/auth';
@@ -163,7 +164,6 @@ export function WorkspaceLayout() {
       <main className='workspace-main'>
         {!isSidebarOpen ? (
           <div className='workspace-quick-actions workspace-quick-actions-floating'>
-            <AppearanceMenu />
             <AppTooltip side='bottom' label='显示侧边栏'>
               <button
                 className='workspace-icon-button sidebar-toggle-button'
@@ -180,6 +180,7 @@ export function WorkspaceLayout() {
                 <RoundedComposeIcon />
               </NavLink>
               </AppTooltip>
+            <AppearanceMenu />
           </div>
         ) : null}
         <Outlet />
@@ -269,6 +270,8 @@ function AnonymousAccountControl({ bootstrapStatus, onRequestAuth }: AnonymousAc
 
 /** 登录后的账户菜单；退出失败时保留本地会话并允许用户重试。 */
 function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
+  const accountButton = useRef<HTMLButtonElement>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const logoutMutation = useMutation({
     mutationFn: logout,
   });
@@ -278,48 +281,82 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button className='account-button' type='button' aria-label='打开账户菜单'>
+        <button ref={accountButton} className='account-button' type='button' aria-label='打开账户菜单'>
           <span className='account-avatar account-avatar-authenticated' aria-hidden='true'>
             {Array.from(user.nickname)[0] ?? <UserRound size={17} />}
           </span>
           <span className='account-copy'>
             <strong>{user.nickname}</strong>
-            <small>{maskPhone(user.phone)}</small>
+            <small>{user.phone}</small>
           </span>
           <ChevronRight size={16} aria-hidden='true' />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className='account-menu' side='top' align='start' sideOffset={8}>
+        <DropdownMenu.Content
+          className='account-menu'
+          side='top'
+          align='start'
+          sideOffset={8}
+          onCloseAutoFocus={(event) => {
+            if (confirmOpen) event.preventDefault();
+          }}
+        >
           <DropdownMenu.Label className='account-menu-profile'>
             <strong>{user.nickname}</strong>
-            <span>{maskPhone(user.phone)}</span>
+            <span>{user.phone}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className='account-menu-separator' />
           <DropdownMenu.Item
             className='account-menu-item account-menu-logout'
-            disabled={logoutMutation.isPending}
-            onSelect={() => logoutMutation.mutate()}
+            onSelect={() => {
+              logoutMutation.reset();
+              setConfirmOpen(true);
+            }}
           >
-            {logoutMutation.isPending ? (
-              <LoaderCircle className='account-loading-icon' size={16} />
-            ) : (
-              <LogOut size={16} />
-            )}
-            <span>{logoutMutation.isPending ? '正在退出…' : '退出登录'}</span>
+            <LogOut size={16} />
+            <span>退出登录</span>
           </DropdownMenu.Item>
-          {logoutMutation.isError ? (
-            <p className='account-menu-error' role='alert'>
-              {logoutError?.message ?? '退出失败，请检查网络后重试'}
-            </p>
-          ) : null}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
+      <Dialog.Root
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          if (!logoutMutation.isPending) setConfirmOpen(open);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className='logout-overlay' />
+          <Dialog.Content
+            className='logout-dialog liquid-glass-surface'
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              accountButton.current?.focus();
+            }}
+          >
+            <span className='logout-icon' aria-hidden='true'><LogOut size={28} /></span>
+            <Dialog.Title>确认退出登录？</Dialog.Title>
+            <Dialog.Description>退出后将清除本地登录状态，需要重新登录。</Dialog.Description>
+            {logoutMutation.isError && (
+              <p role='alert'>{logoutError?.message ?? '退出失败，请检查网络后重试'}</p>
+            )}
+            <div className='logout-actions'>
+              <Dialog.Close disabled={logoutMutation.isPending}>取消</Dialog.Close>
+              <button
+                type='button'
+                className='logout-confirm'
+                disabled={logoutMutation.isPending}
+                onClick={() => logoutMutation.mutate()}
+              >
+                {logoutMutation.isPending ? '正在退出…' : '退出登录'}
+              </button>
+            </div>
+            <Dialog.Close className='logout-close' aria-label='关闭退出确认' disabled={logoutMutation.isPending}>
+              <X size={18} />
+            </Dialog.Close>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </DropdownMenu.Root>
   );
-}
-
-/** 账户区域只展示脱敏手机号，避免侧栏直接暴露完整登录标识。 */
-function maskPhone(phone: string) {
-  return phone.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2');
 }

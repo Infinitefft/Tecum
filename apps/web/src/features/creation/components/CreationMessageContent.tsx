@@ -4,7 +4,7 @@ import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 
-export function CreationImage({ src }: { src: string }) {
+export function CreationImage({ src, preview = true }: { src: string; preview?: boolean }) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -26,6 +26,9 @@ export function CreationImage({ src }: { src: string }) {
 
   if (failed) return <div className='creation-image-placeholder' role='status'>图片暂时无法加载，请重新打开页面。</div>;
   if (!objectUrl) return <ImageSkeleton className='creation-image-loading' />;
+  if (!preview) {
+    return <img className='creation-work-thumbnail' src={objectUrl} alt='AI 创作图片' onError={() => setFailed(true)} />;
+  }
   return (
     <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片'>
       <button className='creation-image' type='button' aria-label='查看创作图片'>

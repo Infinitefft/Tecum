@@ -78,12 +78,75 @@
   padding: 16px 24px 40px;
 }
 
+.creation-recommendations {
+  // 按侧栏展开时的空间确定列宽，收起时只改变居中位置。
+  width: min(1500px, calc(100vw - var(--sidebar-width) - 64px));
+  max-width: calc(100% - 32px);
+  margin: 0 auto 40px;
+
+  @media (max-width: 800px) { width: calc(100% - 32px); }
+}
+
+.creation-categories {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 16px;
+  color: var(--ink);
+
+  &-icon {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    padding-left: 2px;
+
+    &::after {
+      content: '';
+      height: 20px;
+      width: 1px;
+      background: var(--line);
+    }
+  }
+
+  &-list {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 4px;
+  }
+
+  button {
+    flex: none;
+    padding: 9px 22px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font-size: 16px;
+    line-height: 22px;
+    cursor: pointer;
+
+    &:hover { background: var(--hover); }
+    &[aria-pressed='true'] { background: var(--surface-subtle); }
+    &:focus-visible { outline-offset: -2px; }
+  }
+
+  @media (max-width: 800px) {
+    gap: 8px;
+    &-icon { gap: 12px; }
+    button { padding: 7px 16px; font-size: 14px; }
+  }
+}
+
 .creation-work {
   position: relative;
   min-width: 0;
   margin: 0;
 
-  .creation-image { margin: 0; }
+  .creation-image { width: 100%; margin: 0; }
+  .creation-work-thumbnail { display: block; width: 100%; height: auto; border-radius: 16px; }
+  .creation-image > img { width: 100%; max-width: none; max-height: none; border-radius: 16px; }
   .creation-image-loading { margin: 0; }
   .creation-image-placeholder { display: grid; width: 240px; max-width: 100%; min-height: 180px; margin: 0; place-items: center; }
 }

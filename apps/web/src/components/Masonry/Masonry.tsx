@@ -1,17 +1,18 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
 import styles from './Masonry.module.css';
-import { layoutSkyline } from './skyline';
+import { getColumns, layoutSkyline } from './skyline';
 
 import type { ReactNode } from 'react';
 
 type MasonryProps = {
   items: readonly { id: string; content: ReactNode }[];
   gap?: number;
+  maxColumns?: number;
 };
 
-/** 内容自行决定展示尺寸；容器和内容尺寸变化时（包括图片加载）重新排布。 */
-export function Masonry({ items, gap = 16 }: MasonryProps) {
+/** 按列宽测量内容高度；容器和内容尺寸变化时（包括图片加载）重新排布。 */
+export function Masonry({ items, gap = 16, maxColumns = 5 }: MasonryProps) {
   const container = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<string, HTMLDivElement>());
   const [layout, setLayout] = useState<ReturnType<typeof layoutSkyline>>({ positions: [], height: 0 });
@@ -25,15 +26,20 @@ export function Masonry({ items, gap = 16 }: MasonryProps) {
     function scheduleLayout() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
+        if (!root) return;
+        const width = root.getBoundingClientRect().width;
+        if (!width) return;
+        const columns = getColumns(width, gap, maxColumns);
+        root.style.setProperty('--masonry-width', columns.columnWidth + 'px');
         const rectangles = items.flatMap(({ id }) => {
           const element = elements.current.get(id);
           if (!element) {
             return [];
           }
-          const { width, height } = element.getBoundingClientRect();
-          return width > 0 && height > 0 ? [{ id, width, height }] : [];
+          const { height } = element.getBoundingClientRect();
+          return height > 0 ? [{ id, height }] : [];
         });
-        const result = layoutSkyline(rectangles, container.current?.getBoundingClientRect().width ?? 0, gap);
+        const result = layoutSkyline(rectangles, columns, gap);
         setLayout((previous) => {
           const unchanged = previous.height === result.height && previous.positions.length === result.positions.length &&
             previous.positions.every((position, index) => {
@@ -54,7 +60,7 @@ export function Masonry({ items, gap = 16 }: MasonryProps) {
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
-  }, [items, gap]);
+  }, [items, gap, maxColumns]);
 
   const positions = new Map(layout.positions.map((position) => [position.id, position]));
   return (

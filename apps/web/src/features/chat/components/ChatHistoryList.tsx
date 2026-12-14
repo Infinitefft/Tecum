@@ -1,5 +1,5 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Layers, Settings2 } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
@@ -8,7 +8,9 @@ import { getApiError } from '@/api/errors';
 import { deleteThread, updateThreadTitle } from '@/api/im';
 import { createChatDetailPath, createCreationDetailPath, routePaths } from '@/app/routePaths';
 import deleteIconUrl from '@/assets/icons/chat-delete.svg';
+import chatHistoryIcon from '@/assets/icons/chat-history.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
+import inspirationWindowIcon from '@/assets/icons/inspiration-window.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { ChatHistorySkeleton } from '@/components/Skelecton/ChatHistorySkeleton';
@@ -399,14 +401,19 @@ interface HistoryGroupProps extends ChatHistoryListProps {
   threads: ThreadRecord[];
 }
 
-const historyFilters = { all: '全部', chat: '聊天', creation: '创作' } as const;
+const historyFilters = {
+  all: { label: '全部', icon: <Layers size={18} strokeWidth={1.7} aria-hidden='true' /> },
+  chat: { label: '聊天', icon: <img src={chatHistoryIcon} width={18} height={18} alt='' /> },
+  creation: { label: '创作', icon: <img src={inspirationWindowIcon} width={18} height={18} alt='' /> },
+} as const;
 
 /** 筛选只保存在组件中，刷新或切换登录身份后恢复全部；保持 Store 原有时间顺序。 */
 function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
   const contentId = useId();
+  const dismissedByPointer = useRef(false);
   const [isOpen, setIsOpen] = useState(true);
   const [filter, setFilter] = useState<keyof typeof historyFilters>('all');
-  const label = historyFilters[filter];
+  const { label } = historyFilters[filter];
   const visibleThreads = threads.filter((thread) => filter === 'all' ||
     (filter === 'chat' ? thread.type === undefined || thread.type === null : thread.type === 'creation'));
 
@@ -420,18 +427,35 @@ function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
         <DropdownMenu.Root>
           <DropdownMenu.Trigger asChild>
             <button className='history-filter-trigger' type='button' aria-label='筛选会话类型'>
-              <SlidersHorizontal size={16} aria-hidden='true' />
+              <Settings2 size={18} aria-hidden='true' />
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content className='history-filter-menu' side='bottom' align='end' sideOffset={6} collisionPadding={12}>
+            <DropdownMenu.Content
+              className='history-filter-menu liquid-glass-surface'
+              side='bottom'
+              align='start'
+              sideOffset={8}
+              collisionPadding={12}
+              onPointerDownOutside={() => { dismissedByPointer.current = true; }}
+              onCloseAutoFocus={(event) => {
+                if (dismissedByPointer.current) event.preventDefault();
+                dismissedByPointer.current = false;
+              }}
+            >
               <DropdownMenu.RadioGroup className='history-filter-options' aria-label='会话类型' value={filter}
                 onValueChange={(value) => {
                   if (value === 'all' || value === 'chat' || value === 'creation') setFilter(value);
                 }}>
-                {Object.entries(historyFilters).map(([value, optionLabel]) => (
-                  <DropdownMenu.RadioItem className='history-filter-option' key={value} value={value}>
-                    {optionLabel}
+                {Object.entries(historyFilters).map(([value, option]) => (
+                  <DropdownMenu.RadioItem
+                    className='history-filter-option'
+                    key={value}
+                    value={value}
+                    onClick={(event) => { dismissedByPointer.current = event.detail > 0; }}
+                  >
+                    {option.icon}
+                    {option.label}
                   </DropdownMenu.RadioItem>
                 ))}
               </DropdownMenu.RadioGroup>
