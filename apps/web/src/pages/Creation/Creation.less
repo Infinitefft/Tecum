@@ -49,15 +49,19 @@
 
 .creation-home {
   width: min(1040px, calc(100% - 64px));
-  margin: clamp(16px, 3vh, 32px) auto 40px;
+  margin: clamp(16px, 3vh, 32px) auto 32px;
 }
 
 .creation-intro {
-  margin-bottom: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 20px;
   text-align: center;
 
   h1 {
-    margin: 12px 0 0;
+    margin: 0;
     font-size: clamp(24px, 2.8vw, 34px);
     font-weight: 500;
     letter-spacing: -0.035em;
@@ -90,6 +94,7 @@
 .creation-categories {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 18px;
   margin-bottom: 16px;
   color: var(--ink);
@@ -234,7 +239,7 @@
 }
 
 @media (max-width: 480px) {
-  .creation-intro { margin-bottom: 20px; }
+  .creation-intro h1 { font-size: clamp(18px, 5.8vw, 24px); }
 }
 
 .creation-brand, .creation-work-delete img { filter: var(--mono-icon); }

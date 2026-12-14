@@ -71,7 +71,7 @@ export function Creation() {
         <>
           <div className='creation-home'>
             <div className='creation-intro'>
-              <img className='creation-brand' src={creationEntryIcon} width={48} height={48} alt='' />
+              <img className='creation-brand' src={creationEntryIcon} width={44} height={44} alt='' />
               <h1>今天，想把什么变成画面？</h1>
             </div>
 

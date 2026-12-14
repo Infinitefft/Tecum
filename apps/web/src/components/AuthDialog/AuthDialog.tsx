@@ -90,7 +90,6 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
             <h2 className='auth-title' id={titleId}>
               欢迎登录 Tecum
             </h2>
-            <p className='auth-subtitle'>与你的下一个灵感相遇</p>
             <PhoneLoginForm onSuccess={onClose} />
           </div>
         </div>
