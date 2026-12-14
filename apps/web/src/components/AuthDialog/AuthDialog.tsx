@@ -73,7 +73,15 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         >
           <X size={20} strokeWidth={1.8} />
         </button>
-        <aside className='auth-media'>视频展示区</aside>
+        <video
+          className='auth-media'
+          src='/brand/person_then_turtle.mp4'
+          autoPlay
+          muted
+          loop
+          playsInline
+          aria-hidden='true'
+        />
         <div className='auth-panel'>
           <div className='auth-panel-content'>
             <div className='auth-brand' aria-hidden='true'>
