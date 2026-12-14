@@ -152,7 +152,7 @@
   .creation-image { width: 100%; margin: 0; }
   .creation-work-thumbnail { display: block; width: 100%; height: auto; border-radius: 16px; }
   .creation-image > img { width: 100%; max-width: none; max-height: none; border-radius: 16px; }
-  .creation-image-loading { margin: 0; }
+  .creation-image-loading { margin: 0; aspect-ratio: 3 / 2; }
   .creation-image-placeholder { display: grid; width: 240px; max-width: 100%; min-height: 180px; margin: 0; place-items: center; }
 }
 
@@ -175,9 +175,9 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .creation-work-delete { opacity: 0; transition: opacity 140ms ease; }
+  .creation-work-delete { opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
   .creation-work:hover .creation-work-delete,
-  .creation-work:focus-within .creation-work-delete { opacity: 1; }
+  .creation-work-delete:focus-visible { opacity: 1; pointer-events: auto; }
 }
 
 .creation-detail .creation-header h1 { margin: 0; font-size: 16px; font-weight: 500; }

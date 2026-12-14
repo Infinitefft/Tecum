@@ -19,7 +19,12 @@ beforeEach(() => useIMStore.getState().reset());
 describe('sidebar history filter', () => {
   it('shows a skeleton while the first request is pending and keeps existing threads during refresh', () => {
     const render = () => renderToStaticMarkup(<MemoryRouter><ChatHistoryList onNavigate={() => {}} /></MemoryRouter>);
+    const initial = render();
+    expect(initial).toContain('aria-label="正在加载会话"');
+    expect(initial).not.toContain('暂无会话');
     useIMStore.getState().setThreadListLoadState({ status: 'loading' });
+    expect(render()).toContain('（全部）');
+    expect(render()).toContain('aria-label="筛选会话类型"');
     expect(render()).toContain('aria-label="正在加载会话"');
     expect(render()).not.toContain('暂无会话');
 

@@ -54,7 +54,7 @@ export function CreationWorks({ recommendations = false }: { recommendations?: b
         id: image.id,
         content: (
           <div className='creation-work'>
-            <CreationImage src={image.url} preview={false} />
+            <CreationImage src={image.url} variant='thumbnail' />
           </div>
         ),
       }))} />
@@ -91,13 +91,14 @@ export function CreationWorks({ recommendations = false }: { recommendations?: b
         id: image.id,
         content: (
           <div className='creation-work'>
-            <CreationImage src={image.url} />
-            <AppTooltip label='删除作品'>
-              <button className='creation-work-delete' type='button' aria-label='删除作品'
-                onClick={() => { setDeleteError(null); setSelected(image); }}>
-                <img src={deleteIcon} alt='' aria-hidden='true' />
-              </button>
-            </AppTooltip>
+            <CreationImage src={image.url} variant='work'>
+              <AppTooltip label='删除作品'>
+                <button className='creation-work-delete' type='button' aria-label='删除作品'
+                  onClick={() => { setDeleteError(null); setSelected(image); }}>
+                  <img src={deleteIcon} alt='' aria-hidden='true' />
+                </button>
+              </AppTooltip>
+            </CreationImage>
           </div>
         ),
       }))} />

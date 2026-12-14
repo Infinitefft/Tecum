@@ -14,7 +14,7 @@ import inspirationWindowIcon from '@/assets/icons/inspiration-window.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { ChatHistorySkeleton } from '@/components/Skelecton/ChatHistorySkeleton';
-import type { ThreadId, ThreadRecord } from '@/service/im/types';
+import type { ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
 
@@ -397,10 +397,6 @@ function getThreadActionError(error: unknown, fallback: string) {
   return getApiError(error)?.message ?? (error instanceof Error ? error.message : fallback);
 }
 
-interface HistoryGroupProps extends ChatHistoryListProps {
-  threads: ThreadRecord[];
-}
-
 const historyFilters = {
   all: { label: '全部', icon: <Layers size={18} strokeWidth={1.7} aria-hidden='true' /> },
   chat: { label: '聊天', icon: <img src={chatHistoryIcon} width={18} height={18} alt='' /> },
@@ -408,7 +404,11 @@ const historyFilters = {
 } as const;
 
 /** 筛选只保存在组件中，刷新或切换登录身份后恢复全部；保持 Store 原有时间顺序。 */
-function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
+function HistoryGroup({ onNavigate }: ChatHistoryListProps) {
+  const threads = useIMStore((state) => state.threads);
+  const loadState = useIMStore((state) => state.threadListLoadState);
+  const awaitingRequest = useAuthStore((state) => state.bootstrapStatus === 'pending' || Boolean(state.user));
+  const loading = loadState.status === 'loading' || (loadState.status === 'idle' && awaitingRequest);
   const contentId = useId();
   const dismissedByPointer = useRef(false);
   const [isOpen, setIsOpen] = useState(true);
@@ -464,10 +464,17 @@ function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
         </DropdownMenu.Root>
       </h2>
       <div id={contentId} hidden={!isOpen}>
-        <nav className='history-group-items' aria-label={`最近会话（${label}）`}>
-          {visibleThreads.map((thread) => <ThreadHistoryItem key={thread.id} threadId={thread.id} onNavigate={onNavigate} />)}
-        </nav>
-        {visibleThreads.length === 0 && <p className='conversation-empty'>{filter === 'all' ? '暂无会话' : `暂无${label}会话`}</p>}
+        {visibleThreads.length > 0 ? (
+          <nav className='history-group-items' aria-label={`最近会话（${label}）`}>
+            {visibleThreads.map((thread) => <ThreadHistoryItem key={thread.id} threadId={thread.id} onNavigate={onNavigate} />)}
+          </nav>
+        ) : loading ? (
+          <ChatHistorySkeleton />
+        ) : loadState.status === 'error' ? (
+          <p className='conversation-empty' role='alert'>{loadState.message || '无法加载会话列表'}</p>
+        ) : (
+          <p className='conversation-empty'>{filter === 'all' ? '暂无会话' : `暂无${label}会话`}</p>
+        )}
       </div>
     </section>
   );
@@ -475,19 +482,11 @@ function HistoryGroup({ threads, onNavigate }: HistoryGroupProps) {
 
 /** 全量会话只展示一次，按用户临时选择的类型筛选。 */
 export function ChatHistoryList({ onNavigate }: ChatHistoryListProps) {
-  const threads = useIMStore((state) => state.threads);
-  const loadState = useIMStore((state) => state.threadListLoadState);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   return (
     <div className='history-sections'>
-      {threads.length === 0 && loadState.status === 'loading' ? (
-        <ChatHistorySkeleton />
-      ) : threads.length === 0 && loadState.status === 'error' ? (
-        <p className='conversation-empty' role='alert'>{loadState.message || '无法加载会话列表'}</p>
-      ) : (
-        <HistoryGroup key={sessionVersion} threads={threads} onNavigate={onNavigate} />
-      )}
+      <HistoryGroup key={sessionVersion} onNavigate={onNavigate} />
     </div>
   );
 }

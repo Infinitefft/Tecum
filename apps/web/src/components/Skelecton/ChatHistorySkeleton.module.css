@@ -2,13 +2,6 @@
   width: 100%;
 }
 
-.heading {
-  min-height: 36px;
-  margin-bottom: 4px;
-  padding: 10px 12px;
-  line-height: 0;
-}
-
 .row {
   display: flex;
   align-items: center;
