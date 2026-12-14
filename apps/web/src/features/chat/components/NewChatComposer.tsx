@@ -8,7 +8,7 @@ import {
   type ChangeEvent,
   type FormEvent,
 } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
 import { getIMService } from '@/service/im';
@@ -41,6 +41,7 @@ interface NewChatComposerView {
 export const NewChatComposer = forwardRef<NewChatComposerHandle>(
   function NewChatComposerImpl(_props, ref) {
     const navigate = useNavigate();
+    const requestAuth = useOutletContext<() => void>();
     const user = useAuthStore((state) => state.user);
     const sessionVersion = useAuthStore((state) => state.sessionVersion);
     const isConnected = useIMStore((state) => state.connection.status === 'connected');
@@ -68,7 +69,6 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     }, [sessionVersion]);
 
     const normalizedPrompt = prompt.trim();
-    // 未登录时仍可点击发送，沿用原有的登录提示。
     const canSubmit = normalizedPrompt.length > 0 && !isSubmitting && !polish.isPolishing && (user === null || isConnected);
 
     function isCurrentView(view: NewChatComposerView | null): view is NewChatComposerView {
@@ -112,7 +112,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
       if (!normalizedPrompt || !isCurrentView(view) || view.isSubmitting || polish.isPending()) return;
 
       if (!useAuthStore.getState().user) {
-        setSubmitError('请先登录，再发起新的 AI 对话');
+        requestAuth();
         return;
       }
 

@@ -69,6 +69,7 @@ export function WorkspaceLayout() {
   const user = useAuthStore((state) => state.user);
   const bootstrapStatus = useAuthStore((state) => state.bootstrapStatus);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const requestAuth = () => setAuthDialogVersion(sessionVersion);
   // 弹窗只属于发起打开时的会话版本；登录或跨标签退出后不会意外再次出现。
   const isAuthOpen =
     user === null && authDialogVersion !== null && authDialogVersion === sessionVersion;
@@ -149,7 +150,7 @@ export function WorkspaceLayout() {
           <AccountControl
             user={user}
             bootstrapStatus={bootstrapStatus}
-            onRequestAuth={() => setAuthDialogVersion(sessionVersion)}
+            onRequestAuth={requestAuth}
           />
         </footer>
       </aside>
@@ -183,7 +184,7 @@ export function WorkspaceLayout() {
             <AppearanceMenu />
           </div>
         ) : null}
-        <Outlet />
+        <Outlet context={requestAuth} />
       </main>
 
       <AuthDialog open={isAuthOpen} onClose={() => setAuthDialogVersion(null)} />

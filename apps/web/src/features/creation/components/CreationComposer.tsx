@@ -1,6 +1,6 @@
 import { ArrowUp } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useOutletContext } from 'react-router-dom';
 
 import { createCreationDetailPath } from '@/app/routePaths';
 import imageGenerationIcon from '@/assets/icons/image-generation.svg';
@@ -17,6 +17,7 @@ import { CreationParameters } from './CreationParameters';
 export function CreationComposer({ threadId, initialOptions }: { threadId?: string; initialOptions?: ImageGenerationOptions }) {
   const containerRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
+  const requestAuth = useOutletContext<() => void>();
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const user = useAuthStore((state) => state.user);
   const connected = useIMStore((state) => state.connection.status === 'connected');
@@ -43,7 +44,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
     event.preventDefault();
     if (!hasText || locked.current || !isCurrent()) return;
     if (!user) {
-      setError('请先登录，再开始创作');
+      requestAuth();
       return;
     }
     if (!connected || !ready || busy) return;
