@@ -11,9 +11,9 @@
   "theme_color": "#f4f7fb",
   "icons": [
     {
-      "src": "/brand/tecum-logo.png",
-      "sizes": "512x512",
-      "type": "image/png",
+      "src": "/brand/tecum-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]

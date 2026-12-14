@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Clapperboard, X } from 'lucide-react';
+import { CircleAlert, ShieldCheck, Smartphone, X } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useForm } from 'react-hook-form';
@@ -59,7 +59,12 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className='auth-dialog' role='dialog' aria-modal='true' aria-labelledby={titleId}>
+      <section
+        className='auth-dialog liquid-glass-surface'
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby={titleId}
+      >
         <button
           className='auth-close-button'
           type='button'
@@ -68,22 +73,11 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         >
           <X size={20} strokeWidth={1.8} />
         </button>
-        <aside className='auth-media' aria-label='模板视频占位'>
-          <span className='auth-media-brand'>TECUM</span>
-          <div className='auth-media-placeholder'>
-            <Clapperboard size={32} strokeWidth={1} />
-            <span>模板视频展示区</span>
-            <small>精彩，即将呈现</small>
-          </div>
-          <div className='auth-media-caption'>
-            <span>让灵感，成为可能。</span>
-            <p>从一次对话，开启无限创作。</p>
-          </div>
-        </aside>
+        <aside className='auth-media'>视频展示区</aside>
         <div className='auth-panel'>
           <div className='auth-panel-content'>
             <div className='auth-brand' aria-hidden='true'>
-              <img src='/brand/tecum-logo.png' alt='' />
+              <img className='tecum-orbit-logo' src='/brand/tecum-logo.svg' alt='' />
             </div>
             <h2 className='auth-title' id={titleId}>
               欢迎登录 Tecum
@@ -98,6 +92,30 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
   );
 }
 
+function SmsTip({
+  visible,
+  setVisible,
+}: {
+  visible: boolean;
+  setVisible: (visible: boolean) => void;
+}) {
+  useEffect(() => {
+    if (!visible) return;
+    const timer = window.setTimeout(() => setVisible(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [visible, setVisible]);
+  if (!visible) return null;
+  return (
+    <div className='auth-sms-tip'>
+      <CircleAlert size={24} aria-hidden='true' />
+      <span role='status'>请注意查收北京恒创联众（阿里云）的短信</span>
+      <button type='button' aria-label='关闭短信提示' onClick={() => setVisible(false)}>
+        <X size={16} />
+      </button>
+    </div>
+  );
+}
+
 function remainingSeconds(retryAt: number) {
   return Math.max(0, Math.ceil((retryAt - Date.now()) / 1000));
 }
@@ -105,7 +123,7 @@ function remainingSeconds(retryAt: number) {
 function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
   const phoneId = useId();
   const codeId = useId();
-  const statusId = useId();
+  const [showSmsTip, setShowSmsTip] = useState(false);
   const retryAt = useAuthStore((state) => state.smsRetryAt);
   const [countdown, setCountdown] = useState(() => remainingSeconds(retryAt));
   const isSending = useAuthStore((state) => state.isSendingSms);
@@ -154,7 +172,7 @@ function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
     try {
       const phone = form.getValues('phone').trim();
       const sent = await requestLoginCode(() => sendSMS({ phone }));
-      if (sent) setNotice('验证码已发送，请注意查收【北京恒创联众】的短信。');
+      if (sent) setShowSmsTip(true);
     } catch (error) {
       showError(error);
     }
@@ -184,7 +202,11 @@ function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
       }}
       onChange={() => setNotice('')}
     >
-      <div className='auth-method-heading'>手机号登录</div>
+      <SmsTip visible={showSmsTip} setVisible={setShowSmsTip} />
+      <div className='auth-method-heading'>
+        <Smartphone size={18} aria-hidden='true' />
+        手机号登录
+      </div>
       <div className='auth-fields'>
         <div className='auth-field'>
           <label className='sr-only' htmlFor={phoneId}>
@@ -219,6 +241,12 @@ function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
             验证码
           </label>
           <div className='auth-input-group'>
+            <ShieldCheck
+              className='auth-code-icon'
+              size={20}
+              strokeWidth={1.7}
+              aria-hidden='true'
+            />
             <input
               {...form.register('code')}
               readOnly={isSubmitting}
@@ -253,7 +281,7 @@ function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
         {isSubmitting ? '正在登录…' : '登录'}
       </button>
       <p className='auth-preview-note'>未注册的手机号验证通过后将自动创建账号。</p>
-      <p className='auth-status' id={statusId} role='status'>
+      <p className='auth-status' role='status'>
         {notice}
       </p>
     </form>
