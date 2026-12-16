@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"crypto/subtle"
+	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
@@ -37,6 +38,20 @@ func creationImageResult(image CreationImage) gin.H {
 		"url": fmt.Sprintf("/api/chat/%s/images/%s", image.ChatID, image.ID)}
 }
 
+func bumpImageVersion(tx *gorm.DB, userID uuid.UUID) error {
+	return tx.Exec("UPDATE users SET image_version = image_version + 1 WHERE id = ?", userID).Error
+}
+
+func matchesImageETag(header, etag string) bool {
+	for _, value := range strings.Split(header, ",") {
+		tag := strings.TrimSpace(value)
+		if tag == "*" || strings.TrimPrefix(tag, "W/") == strings.TrimPrefix(etag, "W/") {
+			return true
+		}
+	}
+	return false
+}
+
 // 内部读写沿用活动 Run 的短期凭证；浏览器读取沿用账户鉴权。
 func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.RouterGroup, requireAuth gin.HandlerFunc,
 	runs *RunManager, repository *GormRepository, store *knowledge.OSSStore) {
@@ -46,12 +61,34 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			return
 		}
 		var images []CreationImage
-		if err := repository.db.WithContext(c.Request.Context()).
-			Select("creation_images.*").
-			Joins("JOIN chats ON chats.id = creation_images.chat_id").
-			Where("chats.user_id = ? AND chats.type = ? AND creation_images.deleted_at IS NULL", identity.UserID, "creation").
-			Order("creation_images.created_at DESC, creation_images.id DESC").Find(&images).Error; err != nil {
+		var etag string
+		var unchanged bool
+		// Read the version and rows from the same snapshot during concurrent writes.
+		err := repository.db.WithContext(c.Request.Context()).Transaction(func(tx *gorm.DB) error {
+			var version int64
+			if err := tx.Raw("SELECT image_version FROM users WHERE id = ?", identity.UserID).Row().Scan(&version); err != nil {
+				return err
+			}
+			// request_id varies even when the gallery is unchanged.
+			etag = fmt.Sprintf(`W/"%s-%d"`, identity.UserID, version)
+			unchanged = matchesImageETag(c.GetHeader("If-None-Match"), etag)
+			if unchanged {
+				return nil
+			}
+			return tx.
+				Select("creation_images.*").
+				Joins("JOIN chats ON chats.id = creation_images.chat_id").
+				Where("chats.user_id = ? AND chats.type = ? AND creation_images.deleted_at IS NULL", identity.UserID, "creation").
+				Order("creation_images.created_at DESC, creation_images.id DESC").Find(&images).Error
+		}, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+		if err != nil {
 			h.writeError(c, err)
+			return
+		}
+		c.Header("Cache-Control", "private, no-cache")
+		c.Header("ETag", etag)
+		if unchanged {
+			c.Status(http.StatusNotModified)
 			return
 		}
 		result := make([]gin.H, 0, len(images))
@@ -110,7 +147,10 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 				return newBusinessError("IMAGE_CLEANUP_FAILED", "图片清理未完成，请重试删除", true, http.StatusBadGateway)
 			}
 			// 保留编号占位和 Run 幂等身份，后续新图不能复用已删除图片的 index。
-			return tx.Model(&image).Update("deleted_at", time.Now().UTC()).Error
+			if err := tx.Model(&image).Update("deleted_at", time.Now().UTC()).Error; err != nil {
+				return err
+			}
+			return bumpImageVersion(tx, identity.UserID)
 		})
 		if err != nil {
 			h.writeError(c, err)
@@ -246,7 +286,10 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			if err := tx.Model(&CreationImage{}).Where("chat_id = ?", run.ChatID).Select("COALESCE(MAX(image_index),0) + 1").Scan(&image.ImageIndex).Error; err != nil {
 				return err
 			}
-			return tx.Create(&image).Error
+			if err := tx.Create(&image).Error; err != nil {
+				return err
+			}
+			return bumpImageVersion(tx, chat.UserID)
 		})
 		if err != nil {
 			c.Status(500)
@@ -273,6 +316,17 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			c.Status(404)
 			return
 		}
+		etag := fmt.Sprintf(`"%s"`, image.ID)
+		setCacheHeaders := func() {
+			c.Header("Cache-Control", "private, max-age=604800, immutable")
+			c.Header("ETag", etag)
+			c.Writer.Header().Add("Vary", "Authorization")
+		}
+		if matchesImageETag(c.GetHeader("If-None-Match"), etag) {
+			setCacheHeaders()
+			c.Status(http.StatusNotModified)
+			return
+		}
 		if store == nil {
 			c.Status(503)
 			return
@@ -285,7 +339,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 		defer body.Close()
 		c.Header("Content-Type", image.MimeType)
 		c.Header("X-Content-Type-Options", "nosniff")
-		c.Header("Cache-Control", "private, no-store")
+		setCacheHeaders()
 		if _, err := io.Copy(c.Writer, body); err != nil {
 			h.logger.Warn("read creation image failed", "image_id", image.ID, "error", err)
 		}

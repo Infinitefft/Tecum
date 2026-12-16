@@ -15,6 +15,16 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestImageETag(t *testing.T) {
+	for header, want := range map[string]bool{
+		"": false, `"old"`: false, `"id"`: true, `"old", W/"id"`: true, "*": true,
+	} {
+		if matchesImageETag(header, `"id"`) != want {
+			t.Errorf("unexpected match for %q", header)
+		}
+	}
+}
+
 func TestPostgresListCreationImages(t *testing.T) {
 	db, userID := newIntegrationDatabase(t)
 	repository := NewRepository(db)
@@ -69,6 +79,9 @@ func TestPostgresListCreationImages(t *testing.T) {
 		t.Fatal("list lost images, order or authenticated image URLs")
 	}
 	identityID = uuid.New()
+	if err := db.Exec("INSERT INTO users (id, phone, nickname, created_at, updated_at) VALUES (?, '13900000000', 'Other', NOW(), NOW())", identityID).Error; err != nil {
+		t.Fatal(err)
+	}
 	if len(list()) != 0 {
 		t.Fatal("another user can list these images")
 	}
@@ -99,16 +112,39 @@ func TestPostgresDeleteCreationImage(t *testing.T) {
 		c.Set("eterion.auth.identity", &auth.Identity{UserID: identityID})
 	}, nil, repository, nil)
 	path := "/api/chat/" + image.ChatID.String() + "/images/" + image.ID.String()
+	imageTag := `"` + image.ID.String() + `"`
+	var listTag string
 	request := func(method, url string, expectedStatus int) *httptest.ResponseRecorder {
 		t.Helper()
 		result := httptest.NewRecorder()
-		engine.ServeHTTP(result, httptest.NewRequest(method, url, nil))
+		req := httptest.NewRequest(method, url, nil)
+		if method == http.MethodGet {
+			if url == path {
+				req.Header.Set("If-None-Match", imageTag)
+			} else if listTag != "" {
+				req.Header.Set("If-None-Match", listTag)
+			}
+		}
+		engine.ServeHTTP(result, req)
+		if result.Code == http.StatusNotModified && result.Body.Len() != 0 {
+			t.Fatal("304 must have an empty body")
+		}
 		if result.Code != expectedStatus {
 			t.Fatalf("%s %s: status=%d body=%s", method, url, result.Code, result.Body.String())
 		}
 		return result
 	}
+	const gallery = "/api/creation/images"
+	listTag = request(http.MethodGet, gallery, http.StatusOK).Header().Get("ETag")
+	if listTag == "" || request(http.MethodGet, gallery, http.StatusNotModified).Header().Get("Cache-Control") != "private, no-cache" {
+		t.Fatal("missing gallery cache headers")
+	}
+	cached := request(http.MethodGet, path, http.StatusNotModified)
+	if cached.Header().Get("ETag") != imageTag || cached.Header().Get("Cache-Control") != "private, max-age=604800, immutable" || cached.Header().Get("Vary") != "Authorization" {
+		t.Fatal("missing image cache headers")
+	}
 	identityID = uuid.New()
+	request(http.MethodGet, path, http.StatusNotFound)
 	request(http.MethodDelete, path, http.StatusNotFound)
 	identityID = userID
 	request(http.MethodDelete, path, http.StatusConflict)
@@ -134,6 +170,9 @@ func TestPostgresDeleteCreationImage(t *testing.T) {
 	}
 	request(http.MethodGet, path, http.StatusNotFound)
 	result := request(http.MethodGet, "/api/creation/images", http.StatusOK)
+	if result.Header().Get("ETag") != `W/"`+userID.String()+`-1"` {
+		t.Fatal("expected exactly one version increment")
+	}
 	var body struct {
 		Data []json.RawMessage `json:"data"`
 	}

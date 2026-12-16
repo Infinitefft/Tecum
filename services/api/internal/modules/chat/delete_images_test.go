@@ -106,4 +106,8 @@ func TestPostgresDeleteChatImages(t *testing.T) {
 	if err := NewService(repository).DeleteChat(ctx, userID, uuid.MustParse(ordinary.ID)); err != nil {
 		t.Fatal(err)
 	}
+	var version int64
+	if err := db.Raw("SELECT image_version FROM users WHERE id = ?", userID).Row().Scan(&version); err != nil || version != 1 {
+		t.Fatalf("only the successful deletion with images should bump the version: version=%d err=%v", version, err)
+	}
 }

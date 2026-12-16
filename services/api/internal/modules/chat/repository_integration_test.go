@@ -83,8 +83,8 @@ func newIntegrationDatabase(t *testing.T) (*gorm.DB, uuid.UUID) {
 	}
 	userID := uuid.New()
 	if err := db.WithContext(ctx).Exec(`
-		INSERT INTO users (id, phone, nickname, nickname_normalized, password_hash, created_at, updated_at)
-		VALUES (?, '13800000000', 'IM Test', 'im test', 'fixture-password-hash', NOW(), NOW())
+		INSERT INTO users (id, phone, nickname, created_at, updated_at)
+		VALUES (?, '13800000000', 'IM Test', NOW(), NOW())
 	`, userID).Error; err != nil {
 		t.Fatalf("seed integration user: %v", err)
 	}

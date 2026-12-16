@@ -314,6 +314,11 @@ func (r *GormRepository) DeleteChat(
 		if err := deleteImages(ctx, imageKeys); err != nil {
 			return err
 		}
+		if len(imageKeys) > 0 {
+			if err := bumpImageVersion(tx, userID); err != nil {
+				return err
+			}
+		}
 
 		// runs 引用 messages，按依赖顺序显式删除，避免 RESTRICT 外键阻止级联。
 		if err := tx.Where("chat_id = ?", chatID).Delete(&Run{}).Error; err != nil {
