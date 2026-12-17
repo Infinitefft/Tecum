@@ -131,7 +131,6 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
         </button>
       </div>
       {error && <p id='creation-submit-error' className='creation-notice' role='alert'>{error}</p>}
-      {user && !connected && <p className='creation-notice' role='status'>正在连接，请稍候…</p>}
     </form>
   );
 }
