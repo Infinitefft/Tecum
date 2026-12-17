@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { X } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { listTemplateCategories, listTemplates, type CreationTemplate } from '@/api/creation';
@@ -9,13 +10,13 @@ import { Masonry } from '@/components/Masonry/Masonry';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
 import { SlidingIndicator } from '@/components/SlidingIndicator/SlidingIndicator';
-import { CreationComposer } from '@/features/creation/components/CreationComposer';
+import { CreationComposer, type CreationComposerHandle } from '@/features/creation/components/CreationComposer';
 import { CreationWorks } from '@/features/creation/components/CreationWorks';
 import { useAuthStore } from '@/store/auth-store';
 
 import './Creation.less';
 
-function TemplateImage({ image }: { image: CreationTemplate }) {
+function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: () => void }) {
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   return (
     <div className='creation-work' style={{ aspectRatio: `${image.width} / ${image.height}` }}>
@@ -25,11 +26,16 @@ function TemplateImage({ image }: { image: CreationTemplate }) {
           width={image.width} height={image.height} loading='lazy' data-ready={status === 'ready'}
           onLoad={() => setStatus('ready')} onError={() => setStatus('failed')} />
       )}
+      {status === 'ready' && (
+        <button className='creation-template-open' type='button' aria-label={`查看模板：${image.title}`} onClick={onOpen} />
+      )}
     </div>
   );
 }
 
-function Recommendations() {
+function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [detail, setDetail] = useState<CreationTemplate | null>(null);
   const [selected, setSelected] = useState('发现');
   const categories = useQuery({
     queryKey: ['creation-template-categories'],
@@ -68,15 +74,41 @@ function Recommendations() {
         {templates.data && (
           <Masonry gap={12} items={templates.data.map((image) => ({
             id: image.id,
-            content: <TemplateImage image={image} />,
+            content: <TemplateImage image={image} onOpen={() => {
+              setDetail(image);
+              dialog.current?.showModal();
+            }} />,
           }))} />
         )}
       </div>
+      <dialog className='creation-template-dialog' ref={dialog} aria-labelledby='creation-template-title'
+        onClose={() => setDetail(null)}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) dialog.current?.close();
+        }}>
+        {detail && (
+          <div className='creation-template-detail'>
+            <img src={detail.url} alt={detail.title} />
+            <div className='creation-template-info'>
+              <button className='creation-template-close' type='button' aria-label='关闭' onClick={() => dialog.current?.close()}>
+                <X size={20} />
+              </button>
+              <h2 id='creation-template-title'>{detail.title}</h2>
+              <p>{detail.prompt}</p>
+              <button className='creation-template-use' type='button' onClick={() => {
+                dialog.current?.close();
+                onUse(detail.prompt);
+              }}>使用提示词</button>
+            </div>
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }
 
 export function Creation() {
+  const composer = useRef<CreationComposerHandle>(null);
   const [searchParams] = useSearchParams();
   const isWorks = searchParams.get('view') === 'works';
   const [activeLink, setActiveLink] = useState<HTMLAnchorElement | null>(null);
@@ -114,9 +146,9 @@ export function Creation() {
               <h1>今天，想把什么变成画面？</h1>
             </div>
 
-            <CreationComposer key={sessionVersion} />
+            <CreationComposer key={sessionVersion} ref={composer} />
           </div>
-          <Recommendations />
+          <Recommendations onUse={(text) => composer.current?.fillPrompt(text)} />
         </>
       )}
     </section>

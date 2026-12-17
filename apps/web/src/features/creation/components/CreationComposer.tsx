@@ -1,5 +1,5 @@
 import { ArrowUp } from 'lucide-react';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 
 import { createCreationDetailPath } from '@/app/routePaths';
@@ -14,7 +14,13 @@ import { ComposerDecoration } from './ComposerDecoration/ComposerDecoration';
 import './CreationComposer.less';
 import { CreationParameters } from './CreationParameters';
 
-export function CreationComposer({ threadId, initialOptions }: { threadId?: string; initialOptions?: ImageGenerationOptions }) {
+export type CreationComposerHandle = { fillPrompt: (text: string) => void };
+
+export function CreationComposer({ threadId, initialOptions, ref }: {
+  threadId?: string;
+  initialOptions?: ImageGenerationOptions;
+  ref?: Ref<CreationComposerHandle>;
+}) {
   const containerRef = useRef<HTMLFormElement>(null);
   const navigate = useNavigate();
   const requestAuth = useOutletContext<() => void>();
@@ -31,6 +37,14 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
   const [sending, setSending] = useState(false);
   const locked = useRef(false);
   const mounted = useRef(true);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(ref, () => ({
+    fillPrompt(text) {
+      setPrompt(text);
+      setError(null);
+      inputRef.current?.focus();
+    },
+  }), []);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -94,7 +108,7 @@ export function CreationComposer({ threadId, initialOptions }: { threadId?: stri
     <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
       <ComposerDecoration hasText={hasText} playIntro={!threadId} containerRef={containerRef} />
       <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
-      <textarea id='creation-prompt' value={prompt} rows={3} disabled={sending}
+      <textarea ref={inputRef} id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'
         aria-describedby={error ? 'creation-submit-error' : undefined}
         onChange={(event) => { setPrompt(event.target.value); setError(null); }}
