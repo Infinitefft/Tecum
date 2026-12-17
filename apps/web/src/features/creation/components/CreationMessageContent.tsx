@@ -9,10 +9,11 @@ type CreationImageProps = {
   src: string;
   variant?: 'message' | 'work';
   index?: number;
+  onDelete?: () => void;
   children?: ReactNode;
 };
 
-export function CreationImage({ src, variant = 'message', index = 0, children }: CreationImageProps) {
+export function CreationImage({ src, variant = 'message', index = 0, onDelete, children }: CreationImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -40,7 +41,7 @@ export function CreationImage({ src, variant = 'message', index = 0, children }:
   }
   return (
     <>
-      <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片'>
+      <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片' onDelete={onDelete}>
         <button className='creation-image' type='button' aria-label='查看创作图片'>
           <img src={objectUrl} alt='AI 创作图片' onError={() => setFailed(true)} />
         </button>

@@ -32,6 +32,11 @@ export function CreationWorks() {
     retry: false,
   });
 
+  function requestDelete(image: CreationWork) {
+    setDeleteError(null);
+    setSelected(image);
+  }
+
   async function confirmDelete() {
     if (!selected || isDeleting) return;
     setIsDeleting(true);
@@ -78,10 +83,10 @@ export function CreationWorks() {
         id: image.id,
         content: (
           <div className='creation-work'>
-            <CreationImage src={image.url} variant='work' index={index}>
+            <CreationImage src={image.url} variant='work' index={index} onDelete={() => requestDelete(image)}>
               <AppTooltip label='删除作品'>
                 <button className='creation-work-delete' type='button' aria-label='删除作品'
-                  onClick={() => { setDeleteError(null); setSelected(image); }}>
+                  onClick={() => requestDelete(image)}>
                   <img src={deleteIcon} alt='' aria-hidden='true' />
                 </button>
               </AppTooltip>

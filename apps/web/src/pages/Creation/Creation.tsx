@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { X } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Download, X } from 'lucide-react';
+import { useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { listTemplateCategories, listTemplates, type CreationTemplate } from '@/api/creation';
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import { Glass } from '@/components/LiquidGlass/LiquidGlass';
 import { Masonry } from '@/components/Masonry/Masonry';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
@@ -34,7 +36,7 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: () 
 }
 
 function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const [detail, setDetail] = useState<CreationTemplate | null>(null);
   const [selected, setSelected] = useState('发现');
   const categories = useQuery({
@@ -76,31 +78,39 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
             id: image.id,
             content: <TemplateImage image={image} onOpen={() => {
               setDetail(image);
-              dialog.current?.showModal();
+              dialog?.showModal();
             }} />,
           }))} />
         )}
       </div>
-      <dialog className='creation-template-dialog' ref={dialog} aria-labelledby='creation-template-title'
+      <dialog className='creation-template-dialog' ref={setDialog} aria-labelledby='creation-template-title'
         onClose={() => setDetail(null)}
         onClick={(event) => {
-          if (event.target === event.currentTarget) dialog.current?.close();
+          if (event.target === event.currentTarget) dialog?.close();
         }}>
         {detail && (
-          <div className='creation-template-detail'>
-            <img src={detail.url} alt={detail.title} />
+          <Glass className='creation-template-detail'
+            style={{ '--creation-template-ratio': detail.width / detail.height } as CSSProperties}>
+            <img src={detail.url} alt={detail.title} width={detail.width} height={detail.height} />
             <div className='creation-template-info'>
-              <button className='creation-template-close' type='button' aria-label='关闭' onClick={() => dialog.current?.close()}>
-                <X size={20} />
-              </button>
+              <AppTooltip label='下载图片' side='bottom' container={dialog}>
+                <a className='creation-template-download' href={detail.url} download={`${detail.title}.png`} aria-label='下载图片'>
+                  <Download size={20} />
+                </a>
+              </AppTooltip>
+              <AppTooltip label='关闭' side='bottom' container={dialog}>
+                <button className='creation-template-close' type='button' aria-label='关闭' onClick={() => dialog?.close()}>
+                  <X size={20} />
+                </button>
+              </AppTooltip>
               <h2 id='creation-template-title'>{detail.title}</h2>
               <p>{detail.prompt}</p>
               <button className='creation-template-use' type='button' onClick={() => {
-                dialog.current?.close();
+                dialog?.close();
                 onUse(detail.prompt);
               }}>使用提示词</button>
             </div>
-          </div>
+          </Glass>
         )}
       </dialog>
     </section>

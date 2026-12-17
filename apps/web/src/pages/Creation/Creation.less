@@ -193,42 +193,60 @@
 }
 
 .creation-template-dialog {
-  width: min(960px, 92vw);
+  width: fit-content;
+  max-width: 90vw;
+  max-height: 85dvh;
   margin: auto;
   padding: 0;
   border: none;
   border-radius: 24px;
-  background: var(--surface);
+  background: transparent;
   color: var(--ink);
   &::backdrop { background: var(--overlay); backdrop-filter: blur(6px); }
 }
 
 .creation-template-detail {
-  display: grid;
-  grid-template-columns: 55% 1fr;
-  height: min(620px, 82dvh);
+  --creation-info-width: 380px;
+  display: flex;
+  border-radius: inherit;
+  padding: 10px;
 
-  > img { width: 100%; height: 100%; min-height: 0; object-fit: contain; background: var(--surface-subtle); }
-  @media (max-width: 700px) {
-    grid-template-columns: 1fr;
-    grid-template-rows: 45% 1fr;
+  > img {
+    align-self: center;
+    flex: none;
+    // 扣除信息栏、两侧内边距和玻璃边框，再按原图比例限制高度。
+    width: min(calc(90vw - var(--creation-info-width) - 22px), calc((85dvh - 22px) * var(--creation-template-ratio)));
+    height: auto;
+    border-radius: 16px;
+  }
+
+  @media (max-width: 800px) {
+    flex-direction: column;
+    width: min(90vw, 560px);
+    > img { width: min(100%, calc(44dvh * var(--creation-template-ratio))); }
+    .creation-template-info { width: 100%; height: 36dvh; }
   }
 }
 
 .creation-template-info {
+  box-sizing: border-box;
+  width: var(--creation-info-width);
+  flex: none;
+  contain: size;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  min-height: min(260px, calc(85dvh - 22px));
   min-width: 0;
   padding: clamp(16px, 3vw, 32px);
   gap: 18px;
   overflow-wrap: anywhere;
-  h2 { margin: 0 32px 0 0; font-size: 22px; }
-  p { margin: 0; overflow-y: auto; white-space: pre-wrap; line-height: 1.8; color: var(--muted); }
+  h2 { margin: 0 76px 0 0; font-size: 22px; }
+  p { margin: 0; overflow-y: auto; white-space: pre-wrap; font-size: 0.9375em; line-height: 1.8; color: var(--muted); }
   button { border: 0; cursor: pointer; }
 }
 
-.creation-template-close {
+.creation-template-close,
+.creation-template-download {
   position: absolute;
   top: 16px;
   right: 16px;
@@ -240,6 +258,8 @@
   background: var(--surface-subtle);
   color: var(--ink);
 }
+
+.creation-template-download { right: 58px; }
 
 .creation-template-use {
   margin-top: auto;

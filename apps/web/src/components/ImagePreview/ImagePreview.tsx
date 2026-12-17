@@ -1,7 +1,9 @@
-import { Download, LoaderCircle, X } from 'lucide-react';
+import { Download, LoaderCircle, Trash2, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useRef, useState } from 'react';
 import { TransformComponent, TransformWrapper } from 'react-zoom-pan-pinch';
+
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 
 import { downloadImage } from './downloadImage';
 import styles from './ImagePreview.module.css';
@@ -12,23 +14,24 @@ interface ImagePreviewProps {
   src: string;
   alt: string;
   label?: string;
+  onDelete?: () => void;
   children: ReactElement;
 }
 
 /** children 提供触发按钮，预览只接收图片信息，不依赖业务节点。 */
-export function ImagePreview({ src, alt, label, children }: ImagePreviewProps) {
+export function ImagePreview({ src, alt, label, onDelete, children }: ImagePreviewProps) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <PreviewContent key={src} src={src} alt={alt} label={label} />
+        <PreviewContent key={src} src={src} alt={alt} label={label} onDelete={onDelete} />
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function PreviewContent({ src, alt, label }: Omit<ImagePreviewProps, 'children'>) {
+function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, 'children'>) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -77,33 +80,44 @@ function PreviewContent({ src, alt, label }: Omit<ImagePreviewProps, 'children'>
     >
       <Dialog.Title className='sr-only'>{title}</Dialog.Title>
       <div className={styles.toolbar}>
-        <button
-          type='button'
-          className={styles.tool}
-          aria-label={downloadLabel}
-          title={downloadLabel}
-          disabled={downloading || status !== 'ready'}
-          onClick={() => {
-            void handleDownload();
-          }}
-        >
-          {downloading ? (
-            <LoaderCircle size={20} className={styles.spinner} aria-hidden='true' />
-          ) : (
-            <Download size={20} strokeWidth={1.75} aria-hidden='true' />
-          )}
-        </button>
-        <Dialog.Close asChild>
+        {onDelete && (
+          <AppTooltip label='删除作品' side='bottom'>
+            <Dialog.Close asChild>
+              <button type='button' className={styles.tool} aria-label='删除作品' onClick={onDelete}>
+                <Trash2 size={20} strokeWidth={1.75} aria-hidden='true' />
+              </button>
+            </Dialog.Close>
+          </AppTooltip>
+        )}
+        <AppTooltip label={downloadLabel} side='bottom'>
           <button
-            ref={closeButton}
             type='button'
             className={styles.tool}
-            aria-label='关闭图片预览'
-            title='关闭'
+            aria-label={downloadLabel}
+            disabled={downloading || status !== 'ready'}
+            onClick={() => {
+              void handleDownload();
+            }}
           >
-            <X size={20} strokeWidth={1.75} aria-hidden='true' />
+            {downloading ? (
+              <LoaderCircle size={20} className={styles.spinner} aria-hidden='true' />
+            ) : (
+              <Download size={20} strokeWidth={1.75} aria-hidden='true' />
+            )}
           </button>
-        </Dialog.Close>
+        </AppTooltip>
+        <AppTooltip label='关闭' side='bottom'>
+          <Dialog.Close asChild>
+            <button
+              ref={closeButton}
+              type='button'
+              className={styles.tool}
+              aria-label='关闭图片预览'
+            >
+              <X size={20} strokeWidth={1.75} aria-hidden='true' />
+            </button>
+          </Dialog.Close>
+        </AppTooltip>
         {downloadError && (
           <p className={styles.downloadError} role='alert'>
             下载失败，请重试。

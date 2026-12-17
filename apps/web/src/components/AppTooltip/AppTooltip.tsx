@@ -8,9 +8,10 @@ interface AppTooltipProps {
   children: ReactElement;
   side?: 'top' | 'right' | 'bottom' | 'left';
   sideOffset?: number;
+  container?: HTMLElement | null;
 }
 
-export function AppTooltip({ label, children, side = 'top', sideOffset = 8 }: AppTooltipProps) {
+export function AppTooltip({ label, children, side = 'top', sideOffset = 8, container }: AppTooltipProps) {
   const [open, setOpen] = useState(false);
   const dismissed = useRef(false);
 
@@ -44,7 +45,7 @@ export function AppTooltip({ label, children, side = 'top', sideOffset = 8 }: Ap
         >
           {children}
         </Tooltip.Trigger>
-        <Tooltip.Portal>
+        <Tooltip.Portal container={container}>
           <Tooltip.Content className={styles.content} side={side} sideOffset={sideOffset} collisionPadding={12}>
             {label}
           </Tooltip.Content>
