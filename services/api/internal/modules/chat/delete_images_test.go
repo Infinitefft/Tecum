@@ -25,6 +25,19 @@ func (s *deletionImageStore) Delete(_ context.Context, key string) error {
 	return nil
 }
 
+func TestDeleteImageObjectPreservesTemplates(t *testing.T) {
+	store := &deletionImageStore{objects: map[string]bool{"templates/shared.png": true, "creation/private.png": true}}
+	service := &Service{imageStore: store}
+	for _, key := range []string{"templates/shared.png", "creation/private.png"} {
+		if err := service.deleteImageObject(context.Background(), key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(store.calls) != 1 || store.calls[0] != "creation/private.png" {
+		t.Fatalf("unexpected OSS deletions: %v", store.calls)
+	}
+}
+
 func TestPostgresDeleteChatImages(t *testing.T) {
 	db, userID := newIntegrationDatabase(t)
 	ctx := context.Background()

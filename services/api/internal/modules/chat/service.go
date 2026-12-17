@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/Infinitefft/Eterion/services/api/internal/generativeui"
+	"github.com/Infinitefft/Eterion/services/api/internal/modules/templates"
 	"github.com/google/uuid"
 )
 
@@ -199,6 +200,14 @@ func (s *Service) UpdateChat(
 	return &result, chat.LastSeq, nil
 }
 
+func (s *Service) deleteImageObject(ctx context.Context, key string) error {
+	// 导入的个人作品仅引用公共模板，删除作品或会话时保留原图。
+	if strings.HasPrefix(key, templates.ObjectPrefix) {
+		return nil
+	}
+	return s.imageStore.Delete(ctx, key)
+}
+
 func (s *Service) DeleteChat(
 	ctx context.Context,
 	userID uuid.UUID,
@@ -215,7 +224,7 @@ func (s *Service) DeleteChat(
 		defer cancel()
 		// OSS 不参与数据库事务。失败保留记录；重试时重复删除已清理的对象是安全的。
 		for _, key := range keys {
-			if err := s.imageStore.Delete(cleanupContext, key); err != nil {
+			if err := s.deleteImageObject(cleanupContext, key); err != nil {
 				return newBusinessError("IMAGE_CLEANUP_FAILED", "图片清理未完成，会话记录已保留，请重试删除", true, http.StatusBadGateway)
 			}
 		}

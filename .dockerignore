@@ -12,3 +12,4 @@ storage
 monitor
 tmp
 agent/prompts/system.local.md
+services/api/images

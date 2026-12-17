@@ -143,7 +143,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			}
 			cleanupContext, cancel := context.WithTimeout(c.Request.Context(), 8*time.Second)
 			defer cancel()
-			if err := h.service.imageStore.Delete(cleanupContext, image.ObjectKey); err != nil {
+			if err := h.service.deleteImageObject(cleanupContext, image.ObjectKey); err != nil {
 				return newBusinessError("IMAGE_CLEANUP_FAILED", "图片清理未完成，请重试删除", true, http.StatusBadGateway)
 			}
 			// 保留编号占位和 Run 幂等身份，后续新图不能复用已删除图片的 index。

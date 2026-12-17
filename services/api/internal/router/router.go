@@ -16,6 +16,7 @@ import (
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/auth"
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/chat"
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
+	"github.com/Infinitefft/Eterion/services/api/internal/modules/templates"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
@@ -152,6 +153,7 @@ func New(
 	)
 
 	api := engine.Group("/api")
+	templates.RegisterRoutes(api, db, fileStore)
 	chat.RegisterHistoryRoute(engine, runManager, chatRepository)
 	authHandler.RegisterRoutes(api)
 	knowledgeRepository := knowledge.NewRepository(db)

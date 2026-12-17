@@ -3,14 +3,16 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
+import { MasonryPlaceholder } from '@/components/Skelecton/MasonrySkeleton';
 
 type CreationImageProps = {
   src: string;
-  variant?: 'message' | 'work' | 'thumbnail';
+  variant?: 'message' | 'work';
+  index?: number;
   children?: ReactNode;
 };
 
-export function CreationImage({ src, variant = 'message', children }: CreationImageProps) {
+export function CreationImage({ src, variant = 'message', index = 0, children }: CreationImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -34,10 +36,7 @@ export function CreationImage({ src, variant = 'message', children }: CreationIm
   if (!objectUrl) {
     return variant === 'message'
       ? <ImageSkeleton className='creation-image-loading' />
-      : <ImageSkeleton className='creation-image-loading' width='100%' height='auto' borderRadius={16} />;
-  }
-  if (variant === 'thumbnail') {
-    return <img className='creation-work-thumbnail' src={objectUrl} alt='AI 创作图片' onError={() => setFailed(true)} />;
+      : <MasonryPlaceholder index={index} />;
   }
   return (
     <>

@@ -11,11 +11,12 @@ import deleteIcon from '@/assets/icons/chat-delete.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { Masonry } from '@/components/Masonry/Masonry';
+import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
 import { useAuthStore } from '@/store/auth-store';
 
 import { CreationImage } from './CreationMessageContent';
 
-export function CreationWorks({ recommendations = false }: { recommendations?: boolean }) {
+export function CreationWorks() {
   const user = useAuthStore((state) => state.user);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const bootstrapStatus = useAuthStore((state) => state.bootstrapStatus);
@@ -47,22 +48,8 @@ export function CreationWorks({ recommendations = false }: { recommendations?: b
     }
   }
 
-  if (recommendations) {
-    if (!user || !query.data?.length) return null;
-    return (
-      <Masonry gap={12} items={query.data.map((image) => ({
-        id: image.id,
-        content: (
-          <div className='creation-work'>
-            <CreationImage src={image.url} variant='thumbnail' />
-          </div>
-        ),
-      }))} />
-    );
-  }
-
   if (bootstrapStatus === 'pending' || (user && query.isPending)) {
-    return <div className='creation-empty' role='status'>正在加载作品…</div>;
+    return <div className='creation-works'><MasonrySkeleton /></div>;
   }
   if (!user) {
     return <div className='creation-empty'>请先通过左侧账户入口登录，以查看你的作品。</div>;
@@ -87,11 +74,11 @@ export function CreationWorks({ recommendations = false }: { recommendations?: b
   }
   return (
     <div className='creation-works' aria-label='我的作品'>
-      <Masonry items={query.data.map((image) => ({
+      <Masonry items={query.data.map((image, index) => ({
         id: image.id,
         content: (
           <div className='creation-work'>
-            <CreationImage src={image.url} variant='work'>
+            <CreationImage src={image.url} variant='work' index={index}>
               <AppTooltip label='删除作品'>
                 <button className='creation-work-delete' type='button' aria-label='删除作品'
                   onClick={() => { setDeleteError(null); setSelected(image); }}>
