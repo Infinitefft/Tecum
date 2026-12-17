@@ -7,11 +7,9 @@ import { deleteCreationImage, listCreationImages } from '@/api/creation';
 import type { CreationWork } from '@/api/creation';
 import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
-import deleteIcon from '@/assets/icons/chat-delete.svg';
-import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { Masonry } from '@/components/Masonry/Masonry';
-import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
+import { MasonryPlaceholder, MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
 import { useAuthStore } from '@/store/auth-store';
 
 import { CreationImage } from './CreationMessageContent';
@@ -79,18 +77,12 @@ export function CreationWorks() {
   }
   return (
     <div className='creation-works' aria-label='我的作品'>
-      <Masonry items={query.data.map((image, index) => ({
+      <Masonry lazyRoot='.creation-page' items={query.data.map((image, index) => ({
         id: image.id,
+        placeholder: <MasonryPlaceholder index={index} />,
         content: (
           <div className='creation-work'>
-            <CreationImage src={image.url} variant='work' index={index} onDelete={() => requestDelete(image)}>
-              <AppTooltip label='删除作品'>
-                <button className='creation-work-delete' type='button' aria-label='删除作品'
-                  onClick={() => requestDelete(image)}>
-                  <img src={deleteIcon} alt='' aria-hidden='true' />
-                </button>
-              </AppTooltip>
-            </CreationImage>
+            <CreationImage src={image.url} variant='work' index={index} onDelete={() => requestDelete(image)} />
           </div>
         ),
       }))} />

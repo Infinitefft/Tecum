@@ -160,6 +160,16 @@
 }
 
 .creation-work {
+  overflow: hidden;
+  border-radius: 16px;
+
+  .creation-template-open:focus-visible, .creation-image:focus-visible { outline-offset: -3px; }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .creation-work-thumbnail, .creation-image > img { transition: transform 220ms ease-out; }
+    &:hover .creation-work-thumbnail[data-ready='true'], &:hover .creation-image > img { transform: scale(1.04); }
+  }
+
   position: relative;
   min-width: 0;
   margin: 0;
@@ -269,30 +279,6 @@
   color: var(--on-accent);
 }
 
-.creation-work-delete {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  padding: 8px;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--surface);
-  cursor: pointer;
-
-  img { display: block; width: 18px; height: 18px; }
-  &:hover { background: var(--hover); }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .creation-work-delete { opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
-  .creation-work:hover .creation-work-delete,
-  .creation-work-delete:focus-visible { opacity: 1; pointer-events: auto; }
-}
-
 .creation-detail .creation-header h1 { margin: 0; font-size: 16px; font-weight: 500; }
 .creation-records {
   container-type: inline-size;
@@ -355,4 +341,4 @@
   .creation-intro h1 { font-size: clamp(18px, 5.8vw, 24px); }
 }
 
-.creation-brand, .creation-work-delete img { filter: var(--mono-icon); }
+.creation-brand { filter: var(--mono-icon); }
