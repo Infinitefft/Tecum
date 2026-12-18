@@ -17,6 +17,7 @@ ARG VITE_AMAP_KEY
 ARG VITE_AMAP_SECURITY_JS_CODE
 
 RUN pnpm build
+RUN find dist -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) -exec gzip -9 -k -n {} +
 
 # 第二阶段：用 Nginx 提供前端静态文件和 API 转发
 FROM nginx:stable-alpine
