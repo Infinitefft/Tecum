@@ -3,16 +3,14 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { apiClient } from '@/api/client';
 import { ImagePreview } from '@/components/ImagePreview/ImagePreview';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
-import { MasonryPlaceholder } from '@/components/Skelecton/MasonrySkeleton';
 
 type CreationImageProps = {
   src: string;
-  variant?: 'message' | 'work';
-  index?: number;
+  placeholder?: ReactNode;
   onDelete?: () => void;
 };
 
-export function CreationImage({ src, variant = 'message', index = 0, onDelete }: CreationImageProps) {
+export function CreationImage({ src, placeholder, onDelete }: CreationImageProps) {
   const [objectUrl, setObjectUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -34,9 +32,7 @@ export function CreationImage({ src, variant = 'message', index = 0, onDelete }:
 
   if (failed) return <div className='creation-image-placeholder' role='status'>图片暂时无法加载，请重新打开页面。</div>;
   if (!objectUrl) {
-    return variant === 'message'
-      ? <ImageSkeleton className='creation-image-loading' />
-      : <MasonryPlaceholder index={index} />;
+    return placeholder ?? <ImageSkeleton className='creation-image-loading' />;
   }
   return (
     <ImagePreview src={objectUrl} alt='AI 创作图片' label='创作图片' onDelete={onDelete}>

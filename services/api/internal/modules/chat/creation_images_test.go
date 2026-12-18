@@ -41,7 +41,7 @@ func TestPostgresListCreationImages(t *testing.T) {
 		}
 		image := CreationImage{ID: uuid.New(), ChatID: record.Chat.ID, RunID: record.Run.ID, ImageIndex: 1,
 			Prompt: "draw", ReferenceIndexes: json.RawMessage("[]"), ObjectKey: "private/key.png", MimeType: "image/png",
-			CreatedAt: now.Add(time.Duration(index) * time.Second)}
+			Width: new(1280), Height: new(720), CreatedAt: now.Add(time.Duration(index) * time.Second)}
 		if err := db.Create(&image).Error; err != nil {
 			t.Fatal(err)
 		}
@@ -53,10 +53,12 @@ func TestPostgresListCreationImages(t *testing.T) {
 	handler.RegisterCreationImageRoutes(engine, engine.Group("/api"), func(c *gin.Context) {
 		c.Set("eterion.auth.identity", &auth.Identity{UserID: identityID})
 	}, nil, repository, nil)
-	list := func() []struct {
-		ID  uuid.UUID `json:"id"`
-		URL string    `json:"url"`
-	} {
+	type work struct {
+		ID            uuid.UUID `json:"id"`
+		URL           string    `json:"url"`
+		Width, Height int
+	}
+	list := func() []work {
 		t.Helper()
 		result := httptest.NewRecorder()
 		engine.ServeHTTP(result, httptest.NewRequest(http.MethodGet, "/api/creation/images", nil))
@@ -64,10 +66,7 @@ func TestPostgresListCreationImages(t *testing.T) {
 			t.Fatalf("unexpected list response: %s", result.Body.String())
 		}
 		var body struct {
-			Data []struct {
-				ID  uuid.UUID `json:"id"`
-				URL string    `json:"url"`
-			} `json:"data"`
+			Data []work `json:"data"`
 		}
 		if err := json.Unmarshal(result.Body.Bytes(), &body); err != nil || body.Data == nil {
 			t.Fatalf("expected an array: %s", result.Body.String())
@@ -75,6 +74,11 @@ func TestPostgresListCreationImages(t *testing.T) {
 		return body.Data
 	}
 	images := list()
+	for _, image := range images {
+		if image.Width != 1280 || image.Height != 720 {
+			t.Fatal("gallery lost original image dimensions")
+		}
+	}
 	if len(images) != 2 || images[0].ID != expected[1] || images[1].ID != expected[0] || !strings.HasPrefix(images[0].URL, "/api/chat/") {
 		t.Fatal("list lost images, order or authenticated image URLs")
 	}

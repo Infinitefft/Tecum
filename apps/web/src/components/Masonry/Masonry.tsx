@@ -6,13 +6,13 @@ import { getColumns, layoutSkyline } from './skyline';
 import type { ReactNode } from 'react';
 
 type MasonryProps = {
-  items: readonly { id: string; content: ReactNode; placeholder?: ReactNode }[];
+  items: readonly { id: string; content: ReactNode; placeholder?: ReactNode; aspectRatio?: number }[];
   lazyRoot?: string;
   gap?: number;
   maxColumns?: number;
 };
 
-/** 按列宽测量内容高度；容器和内容尺寸变化时（包括图片加载）重新排布。 */
+/** 已知比例的卡片可直接定位，其余卡片按实际内容高度排布。 */
 export function Masonry({ items, gap = 16, maxColumns = 5, lazyRoot }: MasonryProps) {
   const container = useRef<HTMLDivElement>(null);
   const elements = useRef(new Map<string, HTMLDivElement>());
@@ -64,7 +64,8 @@ export function Masonry({ items, gap = 16, maxColumns = 5, lazyRoot }: MasonryPr
         if (!width) return;
         const columns = getColumns(width, gap, maxColumns);
         root.style.setProperty('--masonry-width', columns.columnWidth + 'px');
-        const rectangles = items.flatMap(({ id }) => {
+        const rectangles = items.flatMap(({ id, aspectRatio }) => {
+          if (aspectRatio) return [{ id, height: columns.columnWidth / aspectRatio }];
           const element = elements.current.get(id);
           if (!element) {
             return [];
@@ -85,8 +86,9 @@ export function Masonry({ items, gap = 16, maxColumns = 5, lazyRoot }: MasonryPr
     }
     const observer = new ResizeObserver(scheduleLayout);
     observer.observe(root);
-    for (const element of elements.current.values()) {
-      observer.observe(element);
+    for (const { id, aspectRatio } of items) {
+      const element = elements.current.get(id);
+      if (!aspectRatio && element) observer.observe(element);
     }
     scheduleLayout();
     return () => {
@@ -110,7 +112,7 @@ export function Masonry({ items, gap = 16, maxColumns = 5, lazyRoot }: MasonryPr
                 elements.current.delete(item.id);
               }
             }}
-            style={{ left: position?.x ?? 0, top: position?.y ?? 0, visibility: position ? 'visible' : 'hidden' }}>
+            style={{ aspectRatio: item.aspectRatio, left: position?.x ?? 0, top: position?.y ?? 0, visibility: position ? 'visible' : 'hidden' }}>
             {lazy && !loaded.has(item.id) ? (item.placeholder ?? item.content) : item.content}
           </div>
         );

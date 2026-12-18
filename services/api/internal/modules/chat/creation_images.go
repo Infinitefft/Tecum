@@ -1,12 +1,16 @@
 package chat
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	_ "image/jpeg"
+	_ "image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -16,6 +20,7 @@ import (
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	_ "golang.org/x/image/webp"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -29,8 +34,21 @@ type CreationImage struct {
 	ReferenceIndexes json.RawMessage `gorm:"type:jsonb"`
 	ObjectKey        string
 	MimeType         string
+	Width            *int
+	Height           *int
 	CreatedAt        time.Time
 	DeletedAt        *time.Time
+}
+
+func ReadCreationImageSize(r io.Reader) (int, int, error) {
+	size, _, err := image.DecodeConfig(r)
+	if err != nil {
+		return 0, 0, err
+	}
+	if size.Width <= 0 || size.Height <= 0 {
+		return 0, 0, fmt.Errorf("invalid image dimensions")
+	}
+	return size.Width, size.Height, nil
 }
 
 func creationImageResult(image CreationImage) gin.H {
@@ -96,6 +114,7 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			result = append(result, gin.H{
 				"id": image.ID, "thread_id": image.ChatID, "image_index": image.ImageIndex,
 				"prompt": image.Prompt, "created_at": image.CreatedAt,
+				"width": image.Width, "height": image.Height,
 				"url": fmt.Sprintf("/api/chat/%s/images/%s", image.ChatID, image.ID),
 			})
 		}
@@ -240,7 +259,8 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 		}
 		mime := http.DetectContentType(data)
 		extension := map[string]string{"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}[mime]
-		if extension == "" {
+		width, height, err := ReadCreationImageSize(bytes.NewReader(data))
+		if extension == "" || err != nil {
 			c.Status(400)
 			return
 		}
@@ -271,7 +291,10 @@ func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.Route
 			c.Status(400)
 			return
 		}
-		image := CreationImage{ID: uuid.New(), ChatID: run.ChatID, RunID: run.ID, Prompt: input.Prompt, ReferenceIndexes: references, MimeType: mime, CreatedAt: time.Now().UTC()}
+		image := CreationImage{
+			ID: uuid.New(), ChatID: run.ChatID, RunID: run.ID, Prompt: input.Prompt, ReferenceIndexes: references,
+			MimeType: mime, Width: &width, Height: &height, CreatedAt: time.Now().UTC(),
+		}
 		image.ObjectKey = fmt.Sprintf("creation/%s/%s/%s%s", run.UserID, run.ChatID, image.ID, extension)
 		if err := store.Put(c.Request.Context(), image.ObjectKey, mime, data); err != nil {
 			c.Status(502)

@@ -137,4 +137,11 @@ for service in postgres agent api web; do
     printf '%s_IMAGE_TAG=%s\n' "${service^^}" "${tags[$service]}" >> "$env_tmp"
 done
 mv "$env_tmp" .env.deploy
+
+# 一次性回填历史作品尺寸。先恢复 Web 访问，避免 OSS 读取阻塞 Nginx 切换。
+if [[ -n "${changed[api]:-}" ]]; then
+    printf '\nRunning creation image size backfill\n'
+    compose run --rm --no-deps api /app/backfill-image-sizes -env production
+fi
+
 printf '\nDeployed commit: %s\n' "$revision"
