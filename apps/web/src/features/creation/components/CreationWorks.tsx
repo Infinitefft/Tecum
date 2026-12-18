@@ -11,7 +11,8 @@ import deleteIcon from '@/assets/icons/chat-delete.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { DeleteConfirmDialog } from '@/components/DeleteConfirmDialog/DeleteConfirmDialog';
 import { Masonry } from '@/components/Masonry/Masonry';
-import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
+import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
+import { MasonryPlaceholder, MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
 import { useAuthStore } from '@/store/auth-store';
 
 import { CreationImage } from './CreationMessageContent';
@@ -79,21 +80,29 @@ export function CreationWorks() {
   }
   return (
     <div className='creation-works' aria-label='我的作品'>
-      <Masonry items={query.data.map((image, index) => ({
-        id: image.id,
-        content: (
-          <div className='creation-work'>
-            <CreationImage src={image.url} variant='work' index={index} onDelete={() => requestDelete(image)}>
-              <AppTooltip label='删除作品'>
-                <button className='creation-work-delete' type='button' aria-label='删除作品'
-                  onClick={() => requestDelete(image)}>
-                  <img src={deleteIcon} alt='' aria-hidden='true' />
-                </button>
-              </AppTooltip>
-            </CreationImage>
-          </div>
-        ),
-      }))} />
+      <Masonry lazyRoot='.creation-page' items={query.data.map((image, index) => {
+        const aspectRatio = image.width && image.height ? image.width / image.height : undefined;
+        const placeholder = aspectRatio
+          ? <ImageSkeleton width='100%' height='100%' borderRadius={16} />
+          : <MasonryPlaceholder index={index} />;
+        return {
+          id: image.id,
+          aspectRatio,
+          placeholder,
+          content: (
+            <div className='creation-work' data-sized={!!aspectRatio}>
+              <CreationImage src={image.url} placeholder={placeholder} onDelete={() => requestDelete(image)}>
+                <AppTooltip label='删除作品'>
+                  <button className='creation-work-delete' type='button' aria-label='删除作品'
+                    onClick={() => requestDelete(image)}>
+                    <img src={deleteIcon} alt='' aria-hidden='true' />
+                  </button>
+                </AppTooltip>
+              </CreationImage>
+            </div>
+          ),
+        };
+      })} />
       {selected && <DeleteConfirmDialog title='删除这张作品？'
         description='图片及其存储文件将被永久删除，原会话也将无法查看或引用这张图片，此操作无法恢复。'
         error={deleteError} isDeleting={isDeleting} onCancel={() => { if (!isDeleting) setSelected(null); }}

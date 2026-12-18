@@ -27,6 +27,8 @@ export type CreationWork = {
   id: string;
   thread_id: string;
   image_index: number;
+  width: number | null;
+  height: number | null;
   prompt: string;
   created_at: string;
   url: string;
