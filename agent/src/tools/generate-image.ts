@@ -2,7 +2,14 @@ import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 
 import type { Settings } from '../config.js';
+import { supportsImage } from '../generation.js';
 import { imageOptionsSchema } from '../protocol.js';
+
+// 千问的像素面积上限为 2048²，部分 Seedream 的 2K 尺寸超过上限。
+const QWEN_2K = {
+  '1:1': '2048x2048', '4:3': '2304x1728', '3:4': '1728x2304', '16:9': '2688x1512',
+  '9:16': '1512x2688', '3:2': '2496x1664', '2:3': '1664x2496', '21:9': '3080x1320',
+} as const;
 
 // Seedream 5.5 官方常用尺寸表；明确比例时直接指定像素，不依赖模型改写描述。
 const IMAGE_SIZES = {
@@ -57,16 +64,23 @@ function moderationMessage(code: string | undefined): string | undefined {
 }
 
 export function createGenerateImageTool(settings: Settings) {
+  const generation = settings.generation;
+  const config = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
+  const qwen = config?.platform === 'alibaba';
+  const maxReferences = qwen ? 3 : 10;
   return tool(async ({ prompt, referenceImageIndexes }, runtime) => {
-    const generation = settings.generation;
-    const config = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
     if (!generation || !config) throw new ImageToolError('尚未配置生图模型', { stage: 'configuration' });
-    if (config.platform !== 'bytedance' || config.vendor !== 'bytedance') throw new ImageToolError('所选生图渠道尚未接入', { stage: 'configuration' });
+    if (!supportsImage(config)) throw new ImageToolError('所选生图渠道尚未接入', { stage: 'configuration' });
     const apiKey = generation.platforms[config.platform].apiKey;
     if (!apiKey) throw new ImageToolError('尚未配置生图服务凭证', { stage: 'configuration' });
     const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }), imageOptions: imageOptionsSchema.optional() }).parse(runtime.context);
     const options = context.imageOptions;
-    const size = options ? (options.aspectRatio === 'auto' ? options.resolution : IMAGE_SIZES[options.resolution][options.aspectRatio]) : undefined;
+    let size: string | undefined;
+    if (options) {
+      const sizes = qwen && options.resolution === '2K' ? QWEN_2K : IMAGE_SIZES[options.resolution];
+      size = options.aspectRatio === 'auto' ? (qwen ? 'auto' : options.resolution) : sizes[options.aspectRatio];
+    }
+    const baseUrl = qwen ? generation.platforms.alibaba.baseUrl : 'https://ark.cn-beijing.volces.com/api/v3';
     const endpoint = new URL(`/internal/agent/runs/${context.imageService.runId}/images`, settings.apiBaseUrl);
     const headers = { Authorization: `Bearer ${context.imageService.historyToken}` };
     const directoryResponse = await fetch(endpoint, { headers, signal: runtime.signal, redirect: 'error' });
@@ -80,10 +94,11 @@ export function createGenerateImageTool(settings: Settings) {
     // 不自动重试付费生成；图片地址由可信的 Go 记录解析，模型只选择编号。
     let response: Response;
     try {
-      response = await fetch('https://ark.cn-beijing.volces.com/api/v3/images/generations', {
+      response = await fetch(`${baseUrl}/images/generations`, {
         method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
-          watermark: options?.watermark ?? true,
+          watermark: options?.watermark ?? !qwen,
+          ...(qwen && { n: 1 }),
           ...(size ? { size } : {}),
           ...(references.length ? { image: references } : {}) }),
         signal: runtime.signal, redirect: 'error',
@@ -117,6 +132,6 @@ export function createGenerateImageTool(settings: Settings) {
   }, {
     name: 'generate_image',
     description: 'Generate or edit one image. Supply the complete generation/editing prompt and existing conversation image indexes in reference order. Use [] for a new unrelated image. Never invent indexes. Each call costs money; never automatically retry a failed generation.',
-    schema: z.object({ prompt: z.string().trim().min(1).max(8000), referenceImageIndexes: z.array(z.number().int().positive()).max(10) }).strict(),
+    schema: z.object({ prompt: z.string().trim().min(1).max(8000), referenceImageIndexes: z.array(z.number().int().positive()).max(maxReferences) }).strict(),
   });
 }

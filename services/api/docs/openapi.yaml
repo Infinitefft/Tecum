@@ -259,11 +259,34 @@ paths:
         "500":
           $ref: "#/components/responses/InternalError"
 
+  /api/creation/models:
+    get:
+      tags: [Chat]
+      operationId: listCreationModels
+      summary: 获取图片和视频模型目录
+      security:
+        - accessBearer: []
+      responses:
+        "200":
+          description: 仅展示的模型标记为 available=false
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      image:
+                        $ref: "#/components/schemas/GenerationGroup"
+                      video:
+                        $ref: "#/components/schemas/GenerationGroup"
+
   /api/chat/models:
     get:
       tags: [Chat]
       operationId: listChatModels
-      summary: 获取当前可用的文本模型目录
+      summary: 获取文本模型目录，available 为 false 的模型仅供展示
       description: |
         返回服务端环境变量中完整配置的模型。`id` 是客户端和 IM 协议使用的稳定标识，
         `modelName` 来自模型实例级 `*_NAME` 环境变量，仅用于前端展示；模型厂商请求参数
@@ -285,17 +308,17 @@ paths:
                       modelName: Doubao-Seed-2.1-pro
                       provider: doubao
                       providerName: 豆包
-                      icon_url: /model-icons/doubao-seed-2-1-pro.png
+                      icon_url: /model-icons/doubao.svg
                     - id: deepseek-v4-pro
                       modelName: DeepSeek-V4-Pro
                       provider: deepseek
                       providerName: DeepSeek
-                      icon_url: /model-icons/deepseek-v4-pro.png
+                      icon_url: /model-icons/deepseek.svg
                     - id: minimax-m2-7
                       modelName: MiniMax M2.7
                       provider: minimax
                       providerName: MiniMax
-                      icon_url: /model-icons/minimax-m2-7.png
+                      icon_url: /model-icons/minimax.svg
                 request_id: 67b64aaa-5608-46c3-b7db-a7484576cf23
         "401":
           $ref: "#/components/responses/AccessUnauthorized"
@@ -753,7 +776,25 @@ components:
         icon_url:
           type: string
           description: 前端可访问的品牌图标 URL 或站内静态资源路径。
-          example: /model-icons/deepseek-v4-pro.png
+          example: /model-icons/deepseek.svg
+        available:
+          type: boolean
+
+    GenerationGroup:
+      type: object
+      properties:
+        defaultModelId: { type: string }
+        models:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              icon_url: { type: string }
+              available: { type: boolean }
+              capabilities: { type: object, additionalProperties: true }
+              defaults: { type: object, additionalProperties: true }
 
     ChatModelCatalogData:
       type: object

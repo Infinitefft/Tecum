@@ -12,6 +12,29 @@ import (
 	"github.com/Infinitefft/Eterion/services/api/internal/agent"
 )
 
+func TestCatalogPreviewIsNotRunnable(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"default_model_id":"qwen","models":[{"id":"qwen"},{"id":"glm","available":false}],
+			"creation":{"image":{"defaultModelId":"alibaba-image","models":[{"id":"alibaba-image","available":true}]}}}`)
+	}))
+	defer server.Close()
+	runner, err := NewRunner(context.Background(), Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runner.Close()
+	if _, ok := runner.ResolveModelID("glm"); ok || len(runner.Models()) != 2 {
+		t.Fatal("preview must be listed but not callable")
+	}
+	if runner.Models()[0].ID != "qwen" {
+		t.Fatal("expected Agent catalog order to be preserved")
+	}
+	images := runner.CreationModels().Image
+	if len(images.Models) != 1 || !images.Models[0].Available || images.DefaultModelID != images.Models[0].ID {
+		t.Fatal("missing image catalog")
+	}
+}
+
 func TestRunPassesUserIDWithoutChangingEvents(t *testing.T) {
 	requests := make(chan runRequest, 1)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

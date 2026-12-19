@@ -36,7 +36,9 @@ test('HTTP 路由、请求校验和 SSE 事件格式保持原协议', async (t) 
   assert.equal(health.statusCode, 200);
   assert.deepEqual(health.json(), { status: 'ok' });
   const models = await app.inject({ method: 'GET', url: '/models' });
-  assert.deepEqual(models.json(), { default_model_id: 'default', models: runtime.models });
+  assert.deepEqual(models.json().models, runtime.models.map(model => ({ ...model, available: true })));
+  assert.equal(models.json().default_model_id, 'default');
+  assert.deepEqual(models.json().creation.video.models, []);
   assert.equal(models.body.includes('test-key'), false);
 
   for (const messages of [[], [{ role: 'assistant', content: 'hello' }]]) {

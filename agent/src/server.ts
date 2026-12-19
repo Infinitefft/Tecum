@@ -6,6 +6,7 @@ import { isContextLimitError } from './memory/compaction.js';
 import { attachUIState, uiBlockStatesSchema } from './memory/ui-state.js';
 
 import type { Settings } from './config.js';
+import { creationCatalog } from './generation.js';
 import { runFailed, runRequestSchema, resumeRequestSchema, type AgentEvent, type AgentRuntime, type RunInput } from './protocol.js';
 import { buildRunInput } from './memory/load-context.js';
 import { registerRagRoutes } from './rag/ingestion/index.js';
@@ -49,7 +50,14 @@ export function createApp(settings: Settings, runtime: AgentRuntime): FastifyIns
 
   app.get('/models', async () => ({
     default_model_id: runtime.defaultModelId,
-    models: runtime.models,
+    models: [
+      ...runtime.models.map((model) => ({ ...model, available: true })),
+      ...(settings.glmPreviewName ? [{
+        id: 'glm-5.4', modelName: settings.glmPreviewName, provider: 'zhipu', providerName: '智谱',
+        icon_url: '/model-icons/zhipu.svg', available: false,
+      }] : []),
+    ],
+    creation: creationCatalog(settings.generation),
   }));
 
   // 润色独立于聊天 Run，仅供 Go 鉴权后转发，不写入会话上下文。

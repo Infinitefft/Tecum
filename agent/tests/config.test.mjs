@@ -5,6 +5,16 @@ import { loadSettings, toPublicModel } from '../dist/config.js';
 
 const genericEnviron = { MODEL_NAME: 'test-model', MODEL_API_KEY: 'test-key' };
 
+test('模型按窗口的 80% 压缩，并允许显式覆盖测试预算', () => {
+  const env = { ALIBABA_API_KEY: 'test', QWEN_4_MAX_MODEL: 'qwen4-max' };
+  const [model] = loadSettings(env).models;
+  assert.equal(model.contextWindow, 1000000);
+  assert.equal(model.autoCompactTokenLimit, 800000);
+  const [custom] = loadSettings({ ...env, QWEN_4_MAX_CONTEXT_WINDOW: '65536' }).models;
+  assert.equal(custom.autoCompactTokenLimit, 65536 - 16384 - 4096);
+  assert.equal(loadSettings(genericEnviron).models[0].contextWindow, 131072);
+});
+
 test('显式环境配置不读取本地 .env，默认值保持不变', () => {
   assert.throws(() => loadSettings({}), /at least one Agent model must be configured/);
 

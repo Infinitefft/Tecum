@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 import type { RagConfig } from './rag/types.js';
+import { supportsImage } from './generation.js';
 
 const DEFAULT_SYSTEM_PROMPT = '你是 Tecum 的 AI 助手。请准确、清晰地回答用户问题。';
 
@@ -13,6 +14,7 @@ export interface Settings {
   port: number;
   defaultModelId: string;
   models: ModelConfig[];
+  glmPreviewName?: string;
   bochaApiKey: string;
   systemPrompt: string;
   modelTimeoutMs: number;
@@ -35,7 +37,7 @@ export interface GenerationModelConfig {
 
 export interface GenerationConfig {
   // 凭据按接入平台归属，例如腾讯云上的可灵使用腾讯云密钥。
-  platforms: Record<GenerationPlatform, { apiKey: string }>;
+  platforms: Record<GenerationPlatform, { apiKey: string; baseUrl?: string }>;
   image: { defaultModelId: string; models: GenerationModelConfig[] };
   video: { defaultModelId: string; models: GenerationModelConfig[] };
 }
@@ -55,7 +57,16 @@ export interface ModelConfig {
   autoCompactTokenLimit: number;
 }
 
+const alibabaBaseUrl = 'https://dashscope.aliyuncs.com/compatible-mode/v1';
 const MODEL_DEFINITIONS = [
+  ...[
+    { id: 'qwen3.8-flash', modelPrefix: 'QWEN_3_8_FLASH', modelName: 'Qwen3.8-Flash' },
+    { id: 'qwen4-max', modelPrefix: 'QWEN_4_MAX', modelName: 'Qwen4-Max' },
+    { id: 'qwen4-35b-a3b', modelPrefix: 'QWEN_4_35B_A3B', modelName: 'Qwen4-35B-A3B' },
+  ].map((model) => ({
+    ...model, provider: 'qwen', providerName: '千问', providerPrefix: 'ALIBABA',
+    baseUrl: alibabaBaseUrl, iconUrl: '/model-icons/qwen.svg',
+  })),
   {
     id: 'doubao-seed-2-1-pro',
     provider: 'doubao',
@@ -64,7 +75,7 @@ const MODEL_DEFINITIONS = [
     providerPrefix: 'DOUBAO',
     modelName: 'Doubao-Seed-2.1-pro',
     baseUrl: 'https://ark.cn-beijing.volces.com/api/v3',
-    iconUrl: '/model-icons/doubao-seed-2-1-pro.png',
+    iconUrl: '/model-icons/doubao.svg',
   },
   {
     id: 'deepseek-flash',
@@ -74,7 +85,7 @@ const MODEL_DEFINITIONS = [
     providerPrefix: 'DEEPSEEK',
     modelName: 'DeepSeek-Flash',
     baseUrl: 'https://api.deepseek.com',
-    iconUrl: '/model-icons/deepseek-v4-pro.png',
+    iconUrl: '/model-icons/deepseek.svg',
   },
   {
     id: 'deepseek-v4-pro',
@@ -84,7 +95,7 @@ const MODEL_DEFINITIONS = [
     providerPrefix: 'DEEPSEEK',
     modelName: 'DeepSeek-V4-Pro',
     baseUrl: 'https://api.deepseek.com',
-    iconUrl: '/model-icons/deepseek-v4-pro.png',
+    iconUrl: '/model-icons/deepseek.svg',
   },
   {
     id: 'minimax-m2-7',
@@ -94,7 +105,7 @@ const MODEL_DEFINITIONS = [
     providerPrefix: 'MINIMAX',
     modelName: 'MiniMax M2.7',
     baseUrl: 'https://api.minimaxi.com/v1',
-    iconUrl: '/model-icons/minimax-m2-7.png',
+    iconUrl: '/model-icons/minimax.svg',
   },
 ];
 
@@ -134,6 +145,7 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
 
   return {
     generation,
+    glmPreviewName: value(environ, 'GLM_5_4_MODEL') ? value(environ, 'GLM_5_4_NAME', 'GLM-5.4') : '',
     // 这里只读取配置，创建入库组件时才校验和连接，避免影响普通聊天。
     rag: {
       rerank: {
@@ -186,7 +198,10 @@ function loadGenerationConfig(environ: NodeJS.ProcessEnv): GenerationConfig {
     // 旧变量只作迁移兼容；统一配置后优先使用 BYTEDANCE_API_KEY。
     bytedance: { apiKey: value(environ, 'BYTEDANCE_API_KEY', value(environ, 'DOUBAO_API_KEY')) },
     tencent: { apiKey: value(environ, 'TENCENT_API_KEY') },
-    alibaba: { apiKey: value(environ, 'ALIBABA_API_KEY') },
+    alibaba: {
+      apiKey: value(environ, 'ALIBABA_API_KEY'),
+      baseUrl: value(environ, 'ALIBABA_BASE_URL', alibabaBaseUrl).replace(/\/+$/, ''),
+    },
   };
   const result: GenerationConfig = {
     platforms,
@@ -207,7 +222,10 @@ function loadGenerationConfig(environ: NodeJS.ProcessEnv): GenerationConfig {
       });
     }
     const defaultKey = `DEFAULT_${kind.toUpperCase()}_MODEL_ID`;
-    const defaultId = value(environ, defaultKey, result[kind].models[0]?.id);
+    const fallback = kind === 'image'
+      ? result.image.models.find(entry => supportsImage(entry) && platforms[entry.platform].apiKey)
+      : result.video.models[0];
+    const defaultId = value(environ, defaultKey, fallback?.id);
     if (defaultId && !result[kind].models.some((entry) => entry.id === defaultId)) {
       const availableIds = result[kind].models.map((entry) => entry.id).join(', ') || '(none)';
       const modelKeys = sources.map((source) => `${source.prefix}_${kind.toUpperCase()}_MODEL`).join(', ');
@@ -301,10 +319,21 @@ function parseContextWindow(raw: string): number {
   return size;
 }
 
+const defaultContextWindows: Record<string, number> = {
+  DOUBAO_SEED_2_1_PRO: 256000,
+  DEEPSEEK_FLASH: 1048576,
+  DEEPSEEK_V4_PRO: 1048576,
+  MINIMAX_M2_7: 204800,
+  QWEN_3_8_FLASH: 1000000,
+  QWEN_4_MAX: 1000000,
+  QWEN_4_35B_A3B: 1000000,
+};
+
 function readContextBudget(environ: NodeJS.ProcessEnv, prefix = 'MODEL') {
   const contextWindow = parseContextWindow(value(environ, `${prefix}_CONTEXT_WINDOW`,
-    value(environ, 'MODEL_CONTEXT_WINDOW', '32768')));
-  const defaultCompactLimit = Math.min(20000, contextWindow - MODEL_MAX_OUTPUT_TOKENS - 4096);
+    value(environ, 'MODEL_CONTEXT_WINDOW', String(defaultContextWindows[prefix] ?? 131072))));
+  const defaultCompactLimit = Math.min(Math.floor(contextWindow * 0.8),
+    contextWindow - MODEL_MAX_OUTPUT_TOKENS - 4096);
   const autoCompactTokenLimit = Number(value(environ, `${prefix}_AUTO_COMPACT_TOKEN_LIMIT`,
     value(environ, 'MODEL_AUTO_COMPACT_TOKEN_LIMIT', String(defaultCompactLimit))));
   // 至少留出主模型输出和基础安全余量；工具结果的增长缓冲由各模型阈值决定。

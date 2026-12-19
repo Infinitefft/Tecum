@@ -11,7 +11,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"sort"
 	"strings"
 	"time"
 
@@ -40,11 +39,13 @@ type Runner struct {
 	defaultModelID string
 	models         []agent.ModelInfo
 	modelIDs       map[string]struct{}
+	creation       agent.CreationCatalog
 }
 
 type modelCatalogResponse struct {
-	DefaultModelID string            `json:"default_model_id"`
-	Models         []agent.ModelInfo `json:"models"`
+	Creation       agent.CreationCatalog `json:"creation"`
+	DefaultModelID string                `json:"default_model_id"`
+	Models         []agent.ModelInfo     `json:"models"`
 }
 
 type runRequest struct {
@@ -161,11 +162,17 @@ func (r *Runner) loadCatalog(ctx context.Context) error {
 	if _, exists := modelIDs[catalog.DefaultModelID]; !exists {
 		return fmt.Errorf("Node Agent returned unknown default model %q", catalog.DefaultModelID)
 	}
-	sort.SliceStable(catalog.Models, func(left, right int) bool {
-		return catalog.Models[left].ID < catalog.Models[right].ID
-	})
 	r.defaultModelID = catalog.DefaultModelID
 	r.models = catalog.Models
+	r.creation = catalog.Creation
+	for _, model := range catalog.Models {
+		if model.Available != nil && !*model.Available {
+			if model.ID == catalog.DefaultModelID {
+				return errors.New("default chat model is unavailable")
+			}
+			delete(modelIDs, model.ID)
+		}
+	}
 	r.modelIDs = modelIDs
 	return nil
 }
@@ -522,6 +529,10 @@ func (r *Runner) Models() []agent.ModelInfo {
 	result := make([]agent.ModelInfo, len(r.models))
 	copy(result, r.models)
 	return result
+}
+
+func (r *Runner) CreationModels() agent.CreationCatalog {
+	return r.creation
 }
 
 func (r *Runner) Close() error {

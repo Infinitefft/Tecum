@@ -17,6 +17,7 @@ export function buildModelClients(settings: Settings, summary = false): Map<stri
 
         // 部分 OpenAI-compatible 服务不支持 stream_options。
         streamUsage: false,
+        ...(model.provider === 'qwen' ? { modelKwargs: { enable_thinking: false } } : {}),
 
         ...(model.provider === 'deepseek'
           ? {

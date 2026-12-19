@@ -7,6 +7,7 @@ import { createTextTasks } from '../tasks/text.js';
 import { estimateTokens, isContextLimitError } from '../memory/compaction.js';
 import { toPublicModel, type Settings } from '../config.js';
 import { buildModelClients } from './models.js';
+import { supportsImage } from '../generation.js';
 import { streamAgentEvents, toolFailed, type StreamState } from './stream-events.js';
 import { runFailed, type AgentError, type AgentEvent, type AgentRuntime, type RunInput, type JsonValue } from '../protocol.js';
 
@@ -93,7 +94,7 @@ export function createAgentRuntime(
           yield runFailed(runId, 'IMAGE_MODEL_NOT_CONFIGURED', '请先配置图片生成模型和对应厂商密钥', false);
           return;
         }
-        if (model.platform !== 'bytedance' || model.vendor !== 'bytedance') {
+        if (!supportsImage(model)) {
           yield runFailed(runId, 'IMAGE_PROVIDER_NOT_SUPPORTED', '当前尚未接入该厂商的生图接口', false);
           return;
         }

@@ -48,6 +48,26 @@ type ModelInfo struct {
 	Provider     string `json:"provider"`
 	ProviderName string `json:"providerName"`
 	IconURL      string `json:"icon_url"`
+	Available    *bool  `json:"available,omitempty"`
+}
+
+type CreationCatalog struct {
+	Image GenerationGroup `json:"image"`
+	Video GenerationGroup `json:"video"`
+}
+
+type GenerationGroup struct {
+	DefaultModelID string            `json:"defaultModelId"`
+	Models         []GenerationModel `json:"models"`
+}
+
+type GenerationModel struct {
+	ID           string         `json:"id"`
+	Name         string         `json:"name"`
+	IconURL      string         `json:"icon_url"`
+	Available    bool           `json:"available"`
+	Capabilities map[string]any `json:"capabilities"`
+	Defaults     map[string]any `json:"defaults"`
 }
 
 // ModelCatalog resolves stable model IDs accepted from the browser.
