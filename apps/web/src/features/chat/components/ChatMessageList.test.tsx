@@ -15,6 +15,7 @@ const fixture = vi.hoisted(() => ({
   send: vi.fn<(text: string) => Promise<void> | null>(), canSend: true,
   renderer: null as ComponentProps<typeof UINodeRenderer> | null,
 }));
+vi.mock('@amap/amap-jsapi-loader', () => ({ default: { load: vi.fn() } }));
 vi.mock('@/features/chat/model/ChatSubmission', () => ({ useChatSubmission: () => fixture }));
 vi.mock('@/features/generative-ui/UINodeRenderer', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/features/generative-ui/UINodeRenderer')>();
@@ -69,6 +70,18 @@ beforeEach(() => {
 });
 
 describe('chat content without Agent process presentation', () => {
+  it('shows the outgoing message without a sending label', () => {
+    useIMStore.getState().applySnapshot({
+      thread: { id: 'thread', title: 'test', createdAt: 1, updatedAt: 1 },
+      messages: [{ id: 'question', threadId: 'thread', runId: 'run', role: 'user', format: 'plain_text',
+        parts: null, content: '你好', status: 'sending', createdAt: 1, completedAt: null, error: null }],
+      runs: [], blocks: [], lastSeqId: 1,
+    });
+    const html = render();
+    expect(html).toContain('你好');
+    expect(html).not.toContain('发送中');
+  });
+
   it('renders text and cards in order and keeps process data hidden but intact', () => {
     seed();
     const html = render();

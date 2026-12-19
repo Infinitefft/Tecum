@@ -125,7 +125,7 @@ export function Creation() {
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   return (
-    <section className='creation-page' aria-label='创作工作区'>
+    <section className='creation-page' data-view={isWorks ? 'works' : 'create'} aria-label='创作工作区'>
       <header className='creation-header'>
         <nav className='creation-navigation' aria-label='创作导航'>
           <SlidingIndicator target={activeLink} className='creation-navigation-indicator' />

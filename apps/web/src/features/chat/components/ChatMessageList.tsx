@@ -16,7 +16,6 @@ interface MessageProps { message: MessageState }
 function getUserMessageStatus(message: MessageState): string | null {
   switch (message.status) {
     case 'sending':
-      return '发送中';
     case 'streaming':
     case 'completed':
       return null;

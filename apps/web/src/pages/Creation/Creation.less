@@ -6,6 +6,12 @@
   overflow-y: auto;
   background: var(--canvas);
 
+  &[data-view='works'] {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar { display: none; }
+  }
+
   button:focus-visible,
   a:focus-visible,
   select:focus-visible {
