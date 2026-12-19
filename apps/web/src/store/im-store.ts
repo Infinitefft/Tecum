@@ -17,6 +17,7 @@ import type {
   HITLInteractionState,
   ThreadSnapshot,
   MessageId,
+  ModelId,
   ProtocolError,
   ThreadId,
   ThreadRecord,
@@ -48,7 +49,9 @@ export interface IMStore {
     runs: RunState[],
     blocks: AgentBlockState[],
     uiInteractions?: UIInteractions,
+    selectedModelId?: ModelId,
   }>>;
+  setThreadModel(threadId: ThreadId, modelId: ModelId | null): void;
 
   // 根据 IM 分发的消息类型进行判断，然后保存到 detailsByThread 中
   applyEnvelope(event: ServerThreadEvent | ServerThreadEvent[]): void;
@@ -106,6 +109,15 @@ export const useIMStore = create<IMStore>()(
       connectedAt: null,
       disconnectedAt: null,
       lastError: null,
+    },
+
+    setThreadModel: (threadId, modelId) => {
+      set((state) => {
+        const detail = state.detailsByThread[threadId];
+        if (!detail) return;
+        if (modelId === null) delete detail.selectedModelId;
+        else detail.selectedModelId = modelId;
+      });
     },
 
     setActiveThread: (threadId) => {
@@ -494,6 +506,7 @@ export const useIMStore = create<IMStore>()(
           ) ?? [];
 
         state.detailsByThread[thread.id] = {
+          ...(previousDetail?.selectedModelId && { selectedModelId: previousDetail.selectedModelId }),
           uiInteractions: reconcileUIInteractions(messages, previousDetail?.uiInteractions),
           messages: [...messages.map((message) => ({
             ...message,

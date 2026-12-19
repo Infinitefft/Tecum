@@ -25,7 +25,13 @@ export function ChatSubmissionProvider({ threadId, children }: { threadId: Threa
   const ready = useIMStore((state) => state.detailLoadStateByThread[threadId]?.status === 'ready');
   const connected = useIMStore((state) => state.connection.status === 'connected');
   const busy = useIMStore((state) => selectIsChatBusy(state, threadId));
-  const [selectedModelId, setSelectedModelId] = useState<ModelId | null>(null);
+  const selectedModelId = useIMStore((state) => {
+    const detail = state.detailsByThread[threadId];
+    return detail?.selectedModelId ?? detail?.runs.at(-1)?.modelId ?? null;
+  });
+  function setSelectedModelId(modelId: ModelId | null) {
+    useIMStore.getState().setThreadModel(threadId, modelId);
+  }
   const scope = useMemo(() => ({ threadId, sessionVersion, locked: false, disposed: false }), [threadId, sessionVersion]);
   const [operation, setOperation] = useState<{ scope: typeof scope; kind: 'send' | 'prepare' } | null>(null);
   useLayoutEffect(() => {

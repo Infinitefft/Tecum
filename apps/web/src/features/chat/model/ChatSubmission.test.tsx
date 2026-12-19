@@ -53,6 +53,25 @@ beforeEach(() => {
 });
 
 describe('shared chat submission', () => {
+  it('restores the latest run model and preserves a thread selection across snapshots', () => {
+    const snapshot = {
+      thread: { id: 'thread', title: 'test', createdAt: 1, updatedAt: 2 },
+      messages: [], blocks: [], lastSeqId: 5,
+      runs: ['deepseek-flash', 'qwen3.8-flash'].map((modelId, index) => ({
+        id: String(index), modelId, threadId: 'thread', inputMessageId: 'in', outputMessageId: 'out',
+        status: 'completed' as const, createdAt: index, startedAt: index, completedAt: index, error: null,
+      })),
+    };
+    const store = useIMStore.getState();
+    store.applySnapshot(snapshot);
+    render();
+    expect(submission.selectedModelId).toBe('qwen3.8-flash');
+    submission.setSelectedModelId('qwen4-max');
+    store.applySnapshot(snapshot);
+    render();
+    expect(submission.selectedModelId).toBe('qwen4-max');
+  });
+
   it('synchronously locks both entrypoints and preserves the generated form text', async () => {
     const pending = deferred();
     const first = submission.send('姓名： Alice \n订阅：是');

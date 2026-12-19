@@ -158,6 +158,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
         const { threadId, messageId } = dispatch.command;
         sentMessage = { threadId, messageId };
         useIMStore.getState().addSendingMessage(threadId, messageId, normalizedPrompt);
+        if (selectedModelId) useIMStore.getState().setThreadModel(threadId, selectedModelId);
 
         /** ACK 确认服务端已经接受创建请求，页面数据随后由 Envelope 更新。 */
         const ack = await dispatch.ack;
