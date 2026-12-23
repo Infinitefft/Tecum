@@ -109,7 +109,7 @@ func New(
 
 	chatRepository := chat.NewRepository(db)
 	var fileStore storage.FileStore
-	var creationStore *storage.OSSStore
+	var creationStore chat.CreationStore
 	if cfg.OSS.Enabled() {
 		creationStore = storage.NewOSSStore(cfg.OSS)
 		fileStore = creationStore

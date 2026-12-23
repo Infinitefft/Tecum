@@ -26,15 +26,17 @@ type TicketResponse struct {
 }
 
 type Handler struct {
-	service   *Service
-	tickets   *TicketService
-	hub       *Hub
-	publisher *Publisher
-	commands  *CommandRouter
-	models    agent.ModelCatalog
-	config    config.Config
-	logger    *slog.Logger
-	upgrader  websocket.Upgrader
+	imageSlots  chan struct{}
+	imageClient *http.Client
+	service     *Service
+	tickets     *TicketService
+	hub         *Hub
+	publisher   *Publisher
+	commands    *CommandRouter
+	models      agent.ModelCatalog
+	config      config.Config
+	logger      *slog.Logger
+	upgrader    websocket.Upgrader
 }
 
 func NewHandler(
@@ -52,6 +54,7 @@ func NewHandler(
 	}
 
 	handler := &Handler{
+		imageSlots: make(chan struct{}, 2), imageClient: newImageClient(),
 		service:   service,
 		tickets:   tickets,
 		hub:       hub,

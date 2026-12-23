@@ -306,10 +306,14 @@ func (r *GormRepository) DeleteChat(
 		}
 
 		// 与提交消息共用会话行锁，检查到清理完成之间不能再启动新 Run。
-		var imageKeys []string
+		var images []CreationImage
 		if err := tx.Model(&CreationImage{}).Where("chat_id = ? AND deleted_at IS NULL", chatID).
-			Order("image_index ASC").Pluck("object_key", &imageKeys).Error; err != nil {
+			Order("image_index ASC").Select("object_key", "thumbnails").Find(&images).Error; err != nil {
 			return fmt.Errorf("load creation images for deletion: %w", err)
+		}
+		var imageKeys []string
+		for _, img := range images {
+			imageKeys = append(imageKeys, img.keys()...)
 		}
 		if err := deleteImages(ctx, imageKeys); err != nil {
 			return err

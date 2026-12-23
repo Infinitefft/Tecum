@@ -54,7 +54,7 @@ test('千问限制参考图数量、适配像素上限并沿用 Go 图片保存�
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     calls.push([String(url), init.body && JSON.parse(init.body)]);
-    return Response.json([[], { data: [{ b64_json: 'YWJj' }] }, { imageIndex: 1, prompt: 'test', url: '/saved' }][calls.length - 1]);
+    return Response.json([[], { data: [{ url: 'https://example.test/image.png' }] }, { imageIndex: 1, prompt: 'test', url: '/saved' }][calls.length - 1]);
   });
   await tool.invoke({ prompt: 'test', referenceImageIndexes: [] }, { context: {
     imageService: { runId: 'e5145fbb-27f7-4483-81e7-46499e9ce6f5', historyToken: 'test' },
@@ -62,5 +62,6 @@ test('千问限制参考图数量、适配像素上限并沿用 Go 图片保存�
   } });
   assert.equal(calls[1][0], 'https://example.test/v1/images/generations');
   assert.equal(calls[1][1].size, '2688x1512');
-  assert.equal(calls[2][1].data, 'YWJj');
+  assert.equal(calls[1][1].response_format, 'url');
+  assert.deepEqual(calls[2][1], { prompt: 'test', referenceImageIndexes: [], url: 'https://example.test/image.png' });
 });
