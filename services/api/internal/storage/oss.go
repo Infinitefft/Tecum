@@ -1,12 +1,14 @@
-package knowledge
+package storage
 
 import (
 	"bytes"
 	"context"
+	"errors"
 	"github.com/Infinitefft/Eterion/services/api/internal/config"
 	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss"
 	"github.com/aliyun/alibabacloud-oss-go-sdk-v2/oss/credentials"
 	"io"
+	"net"
 	"time"
 )
 
@@ -55,4 +57,13 @@ func (s *OSSStore) Put(ctx context.Context, key, mimeType string, data []byte) e
 		Body: bytes.NewReader(data), ContentLength: oss.Ptr(int64(len(data))),
 	})
 	return err
+}
+
+func Retryable(err error) bool {
+	var service *oss.ServiceError
+	if errors.As(err, &service) {
+		return service.StatusCode == 429 || service.StatusCode == 408 || service.StatusCode >= 500
+	}
+	var network net.Error
+	return errors.As(err, &network) && network.Timeout() || errors.Is(err, io.ErrUnexpectedEOF)
 }

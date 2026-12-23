@@ -38,7 +38,7 @@ export class ImageToolError extends Error {
 const providerErrorSchema = z.object({ code: z.string().optional() });
 const generationResponseSchema = z.object({
   error: providerErrorSchema.optional(),
-  data: z.array(z.object({ b64_json: z.string().optional(), error: providerErrorSchema.optional() })).optional(),
+  data: z.array(z.object({ url: z.string().optional(), error: providerErrorSchema.optional() })).optional(),
 });
 
 function diagnosticId(value: string | null | undefined): string | undefined {
@@ -96,7 +96,7 @@ export function createGenerateImageTool(settings: Settings) {
     try {
       response = await fetch(`${baseUrl}/images/generations`, {
         method: 'POST', headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: config.model, prompt, response_format: 'b64_json',
+        body: JSON.stringify({ model: config.model, prompt, response_format: 'url',
           watermark: options?.watermark ?? !qwen,
           ...(qwen && { n: 1 }),
           ...(size ? { size } : {}),
@@ -107,7 +107,7 @@ export function createGenerateImageTool(settings: Settings) {
       runtime.signal?.throwIfAborted();
       throw new ImageToolError('生图服务连接失败，未收到有效响应，具体原因未知', { stage: 'generation' });
     }
-    // HTTP 错误页可能不是 JSON；保留状态码，不把原始响应或 Base64 写入日志。
+    // HTTP 错误页可能不是 JSON；保留状态码，不把原始响应或临时签名地址 写入日志。
     const body: unknown = await response.json().catch(() => null);
     const output = generationResponseSchema.safeParse(body);
     const providerError = output.success ? output.data.error ?? output.data.data?.[0]?.error : undefined;
@@ -120,12 +120,12 @@ export function createGenerateImageTool(settings: Settings) {
       throw new ImageToolError(message, diagnostics);
     }
     const data = output.success ? output.data.data : undefined;
-    if (data?.length !== 1 || !data[0]?.b64_json) {
-      throw new ImageToolError('生图服务响应未包含预期的单张 Base64 图片，尚未保存至 OSS', diagnostics);
+    if (data?.length !== 1 || !data[0]?.url?.startsWith('https://')) {
+      throw new ImageToolError('生图服务响应未包含预期的单张 图片下载地址，尚未保存至 OSS', diagnostics);
     }
     const saved = await fetch(endpoint, {
       method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, referenceImageIndexes, data: data[0].b64_json }), signal: runtime.signal, redirect: 'error',
+      body: JSON.stringify({ prompt, referenceImageIndexes, url: data[0].url }), signal: runtime.signal, redirect: 'error',
     });
     if (!saved.ok) throw new ImageToolError(`图片已生成，但后端保存失败（HTTP ${saved.status}），不要重新生成以免重复付费`, { stage: 'save', status: saved.status });
     return z.object({ imageIndex: z.number().int().positive(), prompt: z.string(), url: z.string() }).parse(await saved.json());
