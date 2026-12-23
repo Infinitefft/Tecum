@@ -1,4 +1,4 @@
-package knowledge
+package storage
 
 import (
 	"bytes"

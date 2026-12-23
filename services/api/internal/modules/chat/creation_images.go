@@ -16,8 +16,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
+	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	_ "golang.org/x/image/webp"
@@ -72,7 +72,7 @@ func matchesImageETag(header, etag string) bool {
 
 // 内部读写沿用活动 Run 的短期凭证；浏览器读取沿用账户鉴权。
 func (h *Handler) RegisterCreationImageRoutes(engine *gin.Engine, api *gin.RouterGroup, requireAuth gin.HandlerFunc,
-	runs *RunManager, repository *GormRepository, store *knowledge.OSSStore) {
+	runs *RunManager, repository *GormRepository, store *storage.OSSStore) {
 	api.GET("/creation/images", requireAuth, func(c *gin.Context) {
 		identity, ok := h.identity(c)
 		if !ok {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"github.com/Infinitefft/Eterion/services/api/internal/agent"
 	apperrors "github.com/Infinitefft/Eterion/services/api/internal/shared/errors"
+	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 	"io"
@@ -24,7 +25,7 @@ var fileMimeTypes = map[string]string{
 
 type FileService struct {
 	repository FileRepository
-	store      FileStore
+	store      storage.FileStore
 	indexer    FileIndexer
 }
 
@@ -32,7 +33,7 @@ type FileIndexer interface {
 	IngestFile(context.Context, uuid.UUID, string, string, ...agent.IngestionMonitoring) error
 }
 
-func NewFileService(repository FileRepository, store FileStore, indexer FileIndexer) *FileService {
+func NewFileService(repository FileRepository, store storage.FileStore, indexer FileIndexer) *FileService {
 	return &FileService{repository: repository, store: store, indexer: indexer}
 }
 func (s *FileService) checkOwner(ctx context.Context, userID, baseID uuid.UUID) error {

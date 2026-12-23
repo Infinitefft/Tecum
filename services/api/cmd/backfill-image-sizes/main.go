@@ -9,9 +9,9 @@ import (
 
 	"github.com/Infinitefft/Eterion/services/api/internal/config"
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/chat"
-	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/templates"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/database"
+	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
@@ -43,7 +43,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := knowledge.NewOSSStore(cfg.OSS)
+	store := storage.NewOSSStore(cfg.OSS)
 	updated, failed := 0, 0
 	for _, row := range rows {
 		if row.Width == 0 || row.Height == 0 {
@@ -73,7 +73,7 @@ func main() {
 	}
 }
 
-func readSize(ctx context.Context, store *knowledge.OSSStore, key string) (int, int, error) {
+func readSize(ctx context.Context, store *storage.OSSStore, key string) (int, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	body, err := store.Get(ctx, key)

@@ -18,6 +18,7 @@ import (
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
 	"github.com/Infinitefft/Eterion/services/api/internal/modules/templates"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
+	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -107,10 +108,10 @@ func New(
 	}
 
 	chatRepository := chat.NewRepository(db)
-	var fileStore knowledge.FileStore
-	var creationStore *knowledge.OSSStore
+	var fileStore storage.FileStore
+	var creationStore *storage.OSSStore
 	if cfg.OSS.Enabled() {
-		creationStore = knowledge.NewOSSStore(cfg.OSS)
+		creationStore = storage.NewOSSStore(cfg.OSS)
 		fileStore = creationStore
 	}
 	chatService := chat.NewService(chatRepository, fileStore)

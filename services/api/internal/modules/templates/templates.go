@@ -5,9 +5,9 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/Infinitefft/Eterion/services/api/internal/modules/knowledge"
 	apperrors "github.com/Infinitefft/Eterion/services/api/internal/shared/errors"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
+	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -27,7 +27,7 @@ const ObjectPrefix = "templates/"
 
 func (t CreationTemplate) ObjectKey() string { return ObjectPrefix + t.ID + ".png" }
 
-func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store knowledge.FileStore) {
+func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) {
 	api.GET("/creation/template-categories", func(c *gin.Context) {
 		categories := []string{}
 		if err := db.WithContext(c.Request.Context()).Model(&CreationTemplate{}).Distinct("category").Order("category").Pluck("category", &categories).Error; err != nil {
