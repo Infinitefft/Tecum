@@ -74,9 +74,13 @@ services:
     environment:
       APP_ENV: production
       HTTP_ADDR: ":8080"
+      FILE_STORAGE_DIR: /data/files
+      FILE_PUBLIC_ORIGIN: https://tecum.bytesync.cn
       AGENT_SERVICE_URL: http://agent:8001
       CORS_ALLOWED_ORIGINS: https://tecum.bytesync.cn
       REFRESH_COOKIE_SECURE: "true"
+    volumes:
+      - api_files:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -104,4 +108,5 @@ services:
         condition: service_started
 
 volumes:
+  api_files:
   postgres_data:

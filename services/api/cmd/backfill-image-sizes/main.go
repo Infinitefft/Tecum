@@ -43,7 +43,10 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	store := storage.NewOSSStore(cfg.OSS)
+	store, err := storage.New(cfg)
+	if err != nil || (store == nil && len(rows) > 0) {
+		log.Fatal("file storage unavailable")
+	}
 	updated, failed := 0, 0
 	for _, row := range rows {
 		if row.Width == 0 || row.Height == 0 {
@@ -73,7 +76,7 @@ func main() {
 	}
 }
 
-func readSize(ctx context.Context, store *storage.OSSStore, key string) (int, int, error) {
+func readSize(ctx context.Context, store storage.FileStore, key string) (int, int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	body, err := store.Get(ctx, key)

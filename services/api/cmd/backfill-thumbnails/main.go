@@ -38,10 +38,10 @@ func main() {
 	}
 	var store storage.FileStore
 	if !*dry {
-		if !cfg.OSS.Enabled() {
-			log.Fatal("OSS is not configured")
+		store, err = storage.New(cfg)
+		if err != nil || store == nil {
+			log.Fatal("file storage unavailable")
 		}
-		store = storage.NewOSSStore(cfg.OSS)
 	}
 	start := time.Now()
 	s, err := run(ctx, db, store, *dry)

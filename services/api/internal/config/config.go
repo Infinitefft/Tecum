@@ -15,6 +15,7 @@ import (
 const minimumJWTSecretLength = 32
 
 type Config struct {
+	FileDir, FileOrigin string
 	SMS                 SMSConfig
 	OSS                 OSSConfig
 	AppEnv              string
@@ -43,6 +44,7 @@ func Load() (Config, error) {
 	}
 
 	cfg := Config{
+		FileDir: os.Getenv("FILE_STORAGE_DIR"), FileOrigin: os.Getenv("FILE_PUBLIC_ORIGIN"),
 		OSS: OSSConfig{
 			Bucket:          strings.TrimSpace(os.Getenv("OSS_BUCKET")),
 			Region:          strings.TrimSpace(os.Getenv("OSS_REGION")),
