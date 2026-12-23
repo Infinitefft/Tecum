@@ -25,7 +25,7 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: () 
       {status === 'loading' && <ImageSkeleton width='100%' height='100%' borderRadius={16} />}
       {status === 'failed' ? <div className='creation-template-error'>图片加载失败</div> : (
         <img className='creation-work-thumbnail' src={image.url} alt={image.title}
-          width={image.width} height={image.height} loading='lazy' data-ready={status === 'ready'}
+          width={image.width} height={image.height} data-ready={status === 'ready'}
           onLoad={() => setStatus('ready')} onError={() => setStatus('failed')} />
       )}
       {status === 'ready' && (
@@ -74,8 +74,10 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
       <div className='creation-template-scroll' key={selected}>
         {templates.isPending && <MasonrySkeleton gap={12} />}
         {templates.data && (
-          <Masonry gap={12} items={templates.data.map((image) => ({
+          <Masonry lazyRoot='.creation-template-scroll' gap={12} items={templates.data.map((image) => ({
             id: image.id,
+            aspectRatio: image.width / image.height,
+            placeholder: <ImageSkeleton width='100%' height='100%' borderRadius={16} />,
             content: <TemplateImage image={image} onOpen={() => {
               setDetail(image);
               dialog?.showModal();
