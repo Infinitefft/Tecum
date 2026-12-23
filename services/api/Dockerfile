@@ -9,6 +9,7 @@ RUN go mod download
 COPY services/api/ ./
 RUN CGO_ENABLED=0 go build -trimpath -o /out/server ./cmd/server
 RUN CGO_ENABLED=0 go build -trimpath -o /out/backfill-image-sizes ./cmd/backfill-image-sizes
+RUN CGO_ENABLED=0 go build -trimpath -o /out/backfill-thumbnails ./cmd/backfill-thumbnails
 
 RUN CGO_ENABLED=0 go install github.com/pressly/goose/v3/cmd/goose@v3.27.2
 
@@ -23,6 +24,7 @@ WORKDIR /app
 
 COPY --from=build /out/server /app/server
 COPY --from=build /out/backfill-image-sizes /app/backfill-image-sizes
+COPY --from=build /out/backfill-thumbnails /app/backfill-thumbnails
 COPY --from=build /go/bin/goose /usr/local/bin/goose
 COPY services/api/migrations /app/migrations
 

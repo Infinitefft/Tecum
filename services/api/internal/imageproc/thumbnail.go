@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/jpeg"
 	_ "image/png"
+	"strconv"
 
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -31,6 +32,11 @@ type Result struct {
 var ErrInvalid = errors.New("invalid or oversized image")
 
 func Thumbnails(ctx context.Context, data []byte) (Result, error) {
+	return MissingThumbnails(ctx, data, nil)
+}
+
+// MissingThumbnails 跳过已存储的规格，避免回填时重复缩放和编码。
+func MissingThumbnails(ctx context.Context, data []byte, existing map[string]string) (Result, error) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	ext := map[string]string{"png": ".png", "jpeg": ".jpg", "webp": ".webp"}[format]
 	if err != nil || ext == "" || cfg.Width < 1 || cfg.Height < 1 || cfg.Width > maxSide || cfg.Height > maxSide || cfg.Width > maxPixels/cfg.Height {
@@ -47,6 +53,9 @@ func Thumbnails(ctx context.Context, data []byte) (Result, error) {
 	for _, width := range []int{Small, Medium, Large} {
 		if width >= cfg.Width {
 			break
+		}
+		if existing[strconv.Itoa(width)] != "" {
+			continue
 		}
 		if err := ctx.Err(); err != nil {
 			return Result{}, err
