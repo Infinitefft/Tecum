@@ -4,7 +4,6 @@ import (
 	"errors"
 	"github.com/Infinitefft/Eterion/services/api/internal/config"
 	"io"
-	"io/fs"
 	"net/http/httptest"
 	"os"
 	"strings"
@@ -21,7 +20,7 @@ func newLocal(t *testing.T) *Local {
 	return store.(*Local)
 }
 
-func TestLocalMigration(t *testing.T) {
+func TestLocalFallbackAndAtomicWrite(t *testing.T) {
 	ctx := t.Context()
 	source, dest := newLocal(t), newLocal(t)
 	dest.legacy = source
@@ -41,21 +40,12 @@ func TestLocalMigration(t *testing.T) {
 		}
 	}
 	check(dest)
-	if missing, err := dest.Migrate(ctx, key, true); !missing || err != nil {
-		t.Fatal(missing, err)
-	}
-	if _, err := dest.OpenLocal(key); !errors.Is(err, fs.ErrNotExist) {
+	if err := dest.Put(ctx, key, "image/png", []byte("original")); err != nil {
 		t.Fatal(err)
 	}
-	if missing, err := dest.Migrate(ctx, key, false); !missing || err != nil {
-		t.Fatal(missing, err)
-	}
 	dest.legacy = nil
-	if missing, err := dest.Migrate(ctx, key, false); missing || err != nil {
-		t.Fatal(missing, err)
-	}
 	broken := io.MultiReader(strings.NewReader("partial"), iotest.ErrReader(io.ErrUnexpectedEOF))
-	if err := dest.write(ctx, key, broken, false); err == nil {
+	if err := dest.write(ctx, key, broken); err == nil {
 		t.Fatal("partial write succeeded")
 	}
 	check(dest)

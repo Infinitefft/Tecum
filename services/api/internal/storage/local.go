@@ -93,10 +93,10 @@ func (s *Local) Delete(ctx context.Context, key string) error {
 }
 
 func (s *Local) Put(ctx context.Context, key, _ string, data []byte) error {
-	return s.write(ctx, key, bytes.NewReader(data), false)
+	return s.write(ctx, key, bytes.NewReader(data))
 }
 
-func (s *Local) write(ctx context.Context, key string, src io.Reader, exclusive bool) error {
+func (s *Local) write(ctx context.Context, key string, src io.Reader) error {
 	if !validKey(key) {
 		return fs.ErrInvalid
 	}
@@ -131,42 +131,7 @@ func (s *Local) write(ctx context.Context, key string, src io.Reader, exclusive 
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	// 迁移期间若应用已写入同名文件，保留应用版本。
-	if exclusive {
-		return root.Link(tmp, key)
-	}
 	return root.Rename(tmp, key)
-}
-
-// Migrate 只复制缺失的历史文件，保留 OSS 原件。
-func (s *Local) Migrate(ctx context.Context, key string, dry bool) (bool, error) {
-	f, err := s.OpenLocal(key)
-	if err == nil {
-		defer f.Close()
-		info, e := f.Stat()
-		if e != nil {
-			return false, e
-		}
-		if !info.Mode().IsRegular() || info.Size() == 0 {
-			return false, fs.ErrInvalid
-		}
-		return false, nil
-	}
-	if !errors.Is(err, fs.ErrNotExist) {
-		return false, err
-	}
-	if dry {
-		return true, nil
-	}
-	if s.legacy == nil {
-		return true, errors.New("OSS not configured")
-	}
-	r, err := s.legacy.Get(ctx, key)
-	if err != nil {
-		return true, err
-	}
-	defer r.Close()
-	return true, s.write(ctx, key, r, true)
 }
 
 const ReferencePath = "/api/reference-image"

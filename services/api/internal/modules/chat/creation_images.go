@@ -7,9 +7,6 @@ import (
 
 	"encoding/json"
 	"fmt"
-	"image"
-	_ "image/jpeg"
-	_ "image/png"
 	"io"
 	"net/http"
 	"strings"
@@ -18,7 +15,6 @@ import (
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	_ "golang.org/x/image/webp"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -37,17 +33,6 @@ type CreationImage struct {
 	Height           *int
 	CreatedAt        time.Time
 	DeletedAt        *time.Time
-}
-
-func ReadCreationImageSize(r io.Reader) (int, int, error) {
-	size, _, err := image.DecodeConfig(r)
-	if err != nil {
-		return 0, 0, err
-	}
-	if size.Width <= 0 || size.Height <= 0 {
-		return 0, 0, fmt.Errorf("invalid image dimensions")
-	}
-	return size.Width, size.Height, nil
 }
 
 func creationImageResult(image CreationImage) gin.H {
