@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { listTemplates, type CreationTemplate } from '@/api/creation';
@@ -39,7 +39,12 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: (pr
 
 const templateCategories = ['发现', '人物', '建筑', '海报', '美食', '风景'];
 
-function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
+function Recommendations({ expanded, onToggle, onUse }: {
+  expanded: boolean;
+  onToggle: () => void;
+  onUse: (prompt: string) => void;
+}) {
+  const toggleLabel = expanded ? '收起图库，显示输入框' : '展开图库';
   const visitId = useId();
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const [detail, setDetail] = useState<(CreationTemplate & { preview: string }) | null>(null);
@@ -81,9 +86,19 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
             </button>
           ))}
         </div>
+        <AppTooltip label={toggleLabel} side='bottom'>
+          <button type='button' className='creation-gallery-toggle' aria-label={toggleLabel}
+            aria-expanded={expanded} aria-controls='creation-gallery' onClick={onToggle}>
+            <svg width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='currentColor'
+              strokeWidth='1.7' strokeLinecap='round' strokeLinejoin='round' aria-hidden='true'>
+              <path d='M4 11v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M8 16h8' />
+              <path d='m7 9 5-5 5 5' />
+            </svg>
+          </button>
+        </AppTooltip>
       </div>
       {templates.isError && <button type='button' onClick={() => void templates.refetch()}>重新加载模板</button>}
-      <div className='creation-template-scroll' key={selected}>
+      <div id='creation-gallery' className='creation-template-scroll' key={selected}>
         {templates.isPending && <MasonrySkeleton gap={12} />}
         {templates.data && (
           <Masonry lazyRoot='.creation-template-scroll' gap={12} items={templates.data.map((image) => ({
@@ -135,11 +150,35 @@ export function Creation() {
   const composer = useRef<CreationComposerHandle>(null);
   const [searchParams] = useSearchParams();
   const isWorks = searchParams.get('view') === 'works';
+  const [expanded, setExpanded] = useState(false);
+  const page = useRef<HTMLElement>(null);
+  const previousTop = useRef<number | undefined>(undefined);
+
+  function toggleGallery() {
+    previousTop.current = page.current?.querySelector('.creation-recommendations')?.getBoundingClientRect().top;
+    setExpanded(value => !value);
+  }
+
+  // 一次完成布局，再从切换前的可见位置平移，避免逐帧改变滚动容器高度。
+  useLayoutEffect(() => {
+    const gallery = page.current?.querySelector('.creation-recommendations');
+    const top = previousTop.current;
+    previousTop.current = undefined;
+    if (!gallery || top === undefined || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const offset = top - gallery.getBoundingClientRect().top;
+    // 收起时保留过渡期间的列表高度，避免底部提前露白。
+    const marginBottom = `${Math.min(offset, 0)}px`;
+    const motion = gallery.animate(
+      [{ transform: `translateY(${offset}px)`, marginBottom }, { transform: 'translateY(0)', marginBottom }],
+      { duration: 280, easing: 'cubic-bezier(.22,.75,.25,1)' },
+    );
+    return () => motion.cancel();
+  }, [expanded]);
   const [activeLink, setActiveLink] = useState<HTMLAnchorElement | null>(null);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
 
   return (
-    <section className='creation-page' data-view={isWorks ? 'works' : 'create'} aria-label='创作工作区'>
+    <section ref={page} className='creation-page' data-view={isWorks ? 'works' : 'create'} aria-label='创作工作区'>
       <header className='creation-header'>
         <nav className='creation-navigation' aria-label='创作导航'>
           <SlidingIndicator target={activeLink} className='creation-navigation-indicator' />
@@ -164,7 +203,7 @@ export function Creation() {
         <CreationWorks key={sessionVersion} />
       ) : (
         <>
-          <div className='creation-home'>
+          <div className='creation-home' inert={expanded}>
             <div className='creation-intro'>
               <img className='creation-brand' src={creationEntryIcon} width={44} height={44} alt='' />
               <h1>今天，想把什么变成画面？</h1>
@@ -172,7 +211,10 @@ export function Creation() {
 
             <CreationComposer key={sessionVersion} ref={composer} />
           </div>
-          <Recommendations onUse={(text) => composer.current?.fillPrompt(text)} />
+          <Recommendations expanded={expanded} onToggle={toggleGallery} onUse={(text) => {
+            if (expanded) toggleGallery();
+            requestAnimationFrame(() => composer.current?.fillPrompt(text));
+          }} />
         </>
       )}
     </section>

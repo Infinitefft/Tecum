@@ -6,11 +6,9 @@
   overflow-y: auto;
   background: var(--canvas);
 
-  &[data-view='works'] {
-    scrollbar-width: none;
+  scrollbar-width: none;
 
-    &::-webkit-scrollbar { display: none; }
-  }
+  &::-webkit-scrollbar { display: none; }
 
   button:focus-visible,
   a:focus-visible,
@@ -54,6 +52,17 @@
 }
 
 .creation-home {
+  flex: none;
+  transition: opacity 160ms ease-out, transform 240ms ease-out;
+
+  &[inert] {
+    height: 0;
+    margin-block: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-16px);
+    transition: opacity 120ms ease, transform 180ms ease, visibility 0s 180ms;
+  }
   width: min(1040px, calc(100% - 64px));
   margin: clamp(16px, 3vh, 32px) auto 32px;
 }
@@ -89,6 +98,7 @@
 }
 
 .creation-recommendations {
+  background: var(--canvas);
   display: flex;
   flex-direction: column;
   flex: 1 0 0;
@@ -120,18 +130,19 @@
   margin-bottom: 16px;
   color: var(--ink);
 
-  &-icon {
+  &-icon, button.creation-gallery-toggle {
+    flex: none;
     display: flex;
     align-items: center;
     gap: 22px;
-    padding-left: 2px;
+    padding-inline: 8px 0;
+  }
 
-    &::after {
-      content: '';
-      height: 20px;
-      width: 1px;
-      background: var(--line);
-    }
+  &-icon::after, button.creation-gallery-toggle::before {
+    content: '';
+    height: 20px;
+    width: 1px;
+    background: var(--line);
   }
 
   &-list {
@@ -158,11 +169,24 @@
     &:focus-visible { outline-offset: -2px; }
   }
 
+  button.creation-gallery-toggle {
+    height: 40px;
+    padding: 0 8px 0 0;
+    color: var(--ink);
+    &, &:hover { background: transparent; }
+    svg { transition: transform 240ms ease; }
+    &[aria-expanded='true'] svg { transform: rotate(180deg); }
+  }
+
   @media (max-width: 800px) {
     gap: 8px;
-    &-icon { gap: 12px; }
+    &-icon, button.creation-gallery-toggle { gap: 12px; }
     button { padding: 7px 16px; font-size: 14px; }
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .creation-home, .creation-home[inert], .creation-categories button.creation-gallery-toggle svg { transition: none; }
 }
 
 .creation-work {
