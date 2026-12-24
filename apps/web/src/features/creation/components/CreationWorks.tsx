@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Images } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { deleteCreationImage, listCreationImages } from '@/api/creation';
@@ -14,6 +14,16 @@ import { MasonryPlaceholder, MasonrySkeleton } from '@/components/Skelecton/Maso
 import { useAuthStore } from '@/store/auth-store';
 
 import { CreationImage } from './CreationMessageContent';
+import { useThumbnail } from './useThumbnail';
+
+function WorkCard({ image, placeholder, onDelete }: { image: CreationWork; placeholder: ReactNode; onDelete: () => void }) {
+  const { card, src } = useThumbnail(image);
+  return (
+    <div ref={card} className='creation-work' data-sized={!!(image.width && image.height)}>
+      {src ? <CreationImage src={src} original={image.url} placeholder={placeholder} onDelete={onDelete} /> : placeholder}
+    </div>
+  );
+}
 
 export function CreationWorks() {
   const user = useAuthStore((state) => state.user);
@@ -87,11 +97,7 @@ export function CreationWorks() {
           id: image.id,
           aspectRatio,
           placeholder,
-          content: (
-            <div className='creation-work' data-sized={!!aspectRatio}>
-              <CreationImage src={image.url} placeholder={placeholder} onDelete={() => requestDelete(image)} />
-            </div>
-          ),
+          content: <WorkCard image={image} placeholder={placeholder} onDelete={() => requestDelete(image)} />,
         };
       })} />
       {selected && <DeleteConfirmDialog title='删除这张作品？'

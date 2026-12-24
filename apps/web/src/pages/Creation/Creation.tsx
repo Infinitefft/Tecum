@@ -14,23 +14,13 @@ import { MasonrySkeleton } from '@/components/Skelecton/MasonrySkeleton';
 import { SlidingIndicator } from '@/components/SlidingIndicator/SlidingIndicator';
 import { CreationComposer, type CreationComposerHandle } from '@/features/creation/components/CreationComposer';
 import { CreationWorks } from '@/features/creation/components/CreationWorks';
+import { useThumbnail } from '@/features/creation/components/useThumbnail';
 import { useAuthStore } from '@/store/auth-store';
 
 import './Creation.less';
 
 function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: (preview: string) => void }) {
-  const card = useRef<HTMLDivElement>(null);
-  const [src, setSrc] = useState('');
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      if (!entry.contentRect.width) return;
-      const target = entry.contentRect.width * window.devicePixelRatio;
-      const width = target <= 320 ? 320 : target <= 640 ? 640 : 960;
-      setSrc(width < image.width ? `${image.url}?width=${width}` : image.url);
-    });
-    if (card.current) observer.observe(card.current);
-    return () => observer.disconnect();
-  }, [image]);
+  const { card, src } = useThumbnail(image);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   return (
     <div ref={card} className='creation-work' style={{ aspectRatio: `${image.width} / ${image.height}` }}>

@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 
 interface ImagePreviewProps {
   src: string;
+  loadOriginal?: (signal: AbortSignal) => Promise<Blob>;
   alt: string;
   label?: string;
   onDelete?: () => void;
@@ -19,19 +20,49 @@ interface ImagePreviewProps {
 }
 
 /** children 提供触发按钮，预览只接收图片信息，不依赖业务节点。 */
-export function ImagePreview({ src, alt, label, onDelete, children }: ImagePreviewProps) {
+export function ImagePreview({ src, loadOriginal, alt, label, onDelete, children }: ImagePreviewProps) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <PreviewContent key={src} src={src} alt={alt} label={label} onDelete={onDelete} />
+        <PreviewContent key={src} src={src} loadOriginal={loadOriginal} alt={alt} label={label} onDelete={onDelete} />
       </Dialog.Portal>
     </Dialog.Root>
   );
 }
 
-function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, 'children'>) {
+function useOriginal(src: string, loadOriginal: ImagePreviewProps['loadOriginal']) {
+  const [original, setOriginal] = useState<string>();
+  const [originalFailed, setOriginalFailed] = useState(false);
+  useEffect(() => {
+    if (!loadOriginal) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    let url: string | undefined;
+    void loadOriginal(signal).then(async (blob) => {
+      signal.throwIfAborted();
+      const next = URL.createObjectURL(blob);
+      url = next;
+      const image = new Image();
+      image.src = next;
+      await image.decode();
+      signal.throwIfAborted();
+      setOriginal(next);
+    }).catch(() => {
+      if (!signal.aborted) setOriginalFailed(true);
+    });
+    return () => {
+      controller.abort();
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [loadOriginal]);
+
+  return { displaySrc: original ?? src, waiting: !!loadOriginal && !original, originalFailed };
+}
+
+function PreviewContent({ src, loadOriginal, alt, label, onDelete }: Omit<ImagePreviewProps, 'children'>) {
+  const { displaySrc, waiting, originalFailed } = useOriginal(src, loadOriginal);
   const closeButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -52,7 +83,7 @@ function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, '
     setDownloading(true);
     setDownloadError(false);
     try {
-      await downloadImage(src, title, controller.signal);
+      await downloadImage(displaySrc, title, controller.signal);
     } catch {
       if (!controller.signal.aborted) {
         setDownloadError(true);
@@ -94,7 +125,7 @@ function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, '
             type='button'
             className={styles.tool}
             aria-label={downloadLabel}
-            disabled={downloading || status !== 'ready'}
+            disabled={waiting || downloading || status !== 'ready'}
             onClick={() => {
               void handleDownload();
             }}
@@ -118,6 +149,7 @@ function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, '
             </button>
           </Dialog.Close>
         </AppTooltip>
+        {originalFailed && <p className={styles.downloadError} role='alert'>原图加载失败，当前显示缩略图，请重新打开重试。</p>}
         {downloadError && (
           <p className={styles.downloadError} role='alert'>
             下载失败，请重试。
@@ -159,7 +191,7 @@ function PreviewContent({ src, alt, label, onDelete }: Omit<ImagePreviewProps, '
           ) : (
             <img
               className={styles.image}
-              src={src}
+              src={displaySrc}
               alt={alt}
               draggable={false}
               data-ready={status === 'ready'}
