@@ -194,6 +194,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
           <textarea
             ref={textareaRef}
             id='chat-prompt'
+            data-has-content={normalizedPrompt.length > 0}
             name='prompt'
             rows={1}
             placeholder='给 Tecum 发送消息'

@@ -1,0 +1,320 @@
+.showcase {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: end;
+  padding: min(5vh, 46px) 1% 0;
+  margin-bottom: clamp(14px, 3vh, 30px);
+}
+
+.card {
+  position: relative;
+  translate: 0 var(--chat-card-shift, 0px);
+  scale: var(--chat-card-scale, 1);
+  opacity: var(--chat-card-opacity, 1);
+  transition:
+    scale 540ms ease,
+    translate 540ms ease,
+    opacity 440ms;
+
+  --tilt: -7deg;
+  --delay: 0ms;
+  display: grid;
+  justify-items: center;
+  gap: clamp(9px, 1.4vh, 12px);
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink);
+  font-size: clamp(12px, 1.1vw, 15px);
+  cursor: pointer;
+  animation: arrive 620ms cubic-bezier(0.2, 0.92, 0.3, 1.22) calc(250ms + var(--delay)) backwards;
+}
+
+.card:nth-of-type(even) {
+  margin-bottom: min(7vh, 64px);
+  --tilt: -5deg;
+}
+
+.card:nth-of-type(2) {
+  --delay: 80ms;
+}
+.card:nth-of-type(3) {
+  --delay: 160ms;
+  --tilt: 8deg;
+}
+.card:nth-of-type(4) {
+  --delay: 240ms;
+  --tilt: -4deg;
+}
+.card:nth-of-type(5) {
+  --delay: 320ms;
+  --tilt: 9deg;
+}
+
+.frame {
+  position: relative;
+  pointer-events: none;
+  transition:
+    filter 280ms,
+    opacity 280ms,
+    scale 380ms,
+    translate 380ms;
+
+  width: 85%;
+  height: min(14vh, 124px);
+  animation: drift 5s ease-in-out infinite;
+  animation-delay: calc(-10 * var(--delay));
+}
+
+.card:nth-of-type(even) .frame {
+  height: min(11vh, 96px);
+}
+
+.frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  transform: rotate(var(--tilt));
+  filter: drop-shadow(0 5px 4px rgb(45 31 15 / 15%));
+  transition: transform 420ms cubic-bezier(0.22, 1.5, 0.38, 1);
+}
+
+.frame[data-art='image'] {
+  position: relative;
+  width: min(49%, 10.5vh, 93px);
+}
+
+.frame[data-art='image'] img {
+  position: absolute;
+  inset: 0;
+  transform-origin: center;
+  pointer-events: none;
+  transition: transform 520ms cubic-bezier(0.2, 1.25, 0.3, 1);
+}
+
+.frame[data-art='image'] img:first-child {
+  transform: translate(-12%, -5%) rotate(-9deg) scale(0.94);
+  --open: translate(-135%, -5%) rotate(-8deg);
+}
+.frame[data-art='image'] img:nth-child(2) {
+  transform: translate(3%, -6%) rotate(2deg) scale(0.96);
+  --open: translate(45%, -43%) rotate(3deg);
+  --stagger: 70ms;
+}
+.frame[data-art='image'] img:nth-child(3) {
+  transform: translate(12%, -5%) rotate(9deg) scale(0.96);
+  --open: translate(135%, -5%) rotate(8deg);
+  --stagger: 105ms;
+}
+.frame[data-art='image'] img:last-child {
+  transform: rotate(-4deg);
+  --open: translate(-45%, -43%) rotate(-3deg);
+  --stagger: 35ms;
+}
+
+/* Keep the left print inside the workspace when the sidebar is open. */
+.card:is(:focus-visible, :hover) .frame[data-art='image'] img {
+  transform: translateX(max(-12%, calc(184% - 44cqw + 385px))) var(--open) scale(0.79);
+  transition-delay: calc(80ms + var(--stagger, 0ms));
+}
+
+@container (max-width: 1210px) {
+  .card:is(:focus-visible, :hover) .frame[data-art='image'] img {
+    transform: translateX(max(0px, calc(145% - 10cqw))) scale(0.77) var(--open) scale(0.79);
+  }
+}
+
+.frame[data-art='video'],
+.frame[data-art='web'] {
+  width: min(76%, 15vh, 134px);
+}
+
+.frame[data-art='web'] {
+  display: grid;
+  align-items: end;
+  padding-bottom: min(1vh, 8px);
+}
+
+.frame[data-art='web'] img {
+  height: auto;
+  transform: translate(-6%, 0) rotate(4deg);
+}
+
+.frame[data-art='video'] img {
+  transform: translate(5%, 0) rotate(-3deg);
+}
+
+.frame[data-art='web'] img,
+.frame[data-art='video'] img {
+  position: relative;
+}
+
+.film,
+.window {
+  position: absolute;
+  width: 82%;
+  aspect-ratio: 1.5;
+  border-radius: 7%;
+  box-shadow: 0 3px 6px #30221626;
+  transition: transform 460ms cubic-bezier(0.22, 1.25, 0.38, 1);
+}
+
+.film {
+  left: 0;
+  top: 4%;
+  background: #53382b;
+  transform: translate(-6%, -9%) rotate(-12deg);
+  overflow: hidden;
+}
+
+.film::before,
+.film::after {
+  content: '';
+  position: absolute;
+  inset: 4%;
+  background:
+    repeating-linear-gradient(90deg, #f9eddb 0 6%, transparent 6% 10%) top left / 100% 10% repeat-x,
+    repeating-linear-gradient(90deg, #f9eddb 0 6%, transparent 6% 10%) bottom left / 100% 10%
+      repeat-x;
+  transition: background-position 850ms ease;
+}
+
+.film::after {
+  inset: 17% 4%;
+  background: url('../../../../assets/images/chat/video.webp') repeat-x 0 center / 66% 100%;
+  filter: sepia(0.65) brightness(0.75);
+}
+
+.window {
+  right: 0;
+  bottom: 8%;
+  transform: translate(11%, -22%) rotate(12deg);
+  background:
+    radial-gradient(circle, #f77453 34%, transparent 40%) 4% 4% / 10% 15% no-repeat,
+    radial-gradient(circle, #ffce59 34%, transparent 40%) 14% 4% / 10% 15% no-repeat,
+    radial-gradient(circle, #59964d 34%, transparent 40%) 24% 4% / 10% 15% no-repeat,
+    linear-gradient(#455268 20%, #243248 21%, #303d51);
+  border: 2px solid #ede2bd;
+}
+
+.window svg {
+  width: 100%;
+  height: 100%;
+  transform-origin: top;
+  transform: scaleY(0.56);
+  transition: transform 500ms steps(3);
+}
+
+.card:is(:hover, :focus-visible) .film {
+  transform: translate(-22%, -37%) rotate(-15deg);
+}
+.card:is(:hover, :focus-visible) .film::before {
+  background-position:
+    50px top,
+    50px bottom;
+}
+.card:is(:hover, :focus-visible) .film::after {
+  background-position: 60px center;
+}
+.card:is(:hover, :focus-visible) .window {
+  transform: translate(23%, -55%) rotate(9deg);
+}
+.card:is(:hover, :focus-visible) .window svg {
+  transform: scaleY(1);
+}
+.card:is(:hover, :focus-visible) .frame[data-art='web'] img {
+  transform: translate(-13%, 4%);
+}
+.card:is(:hover, :focus-visible) .frame[data-art='video'] img {
+  transform: translate(9%, 5%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .showcase:has(.card:hover) {
+    --chat-hover-art: 0.5;
+  }
+  .showcase:has(.card:hover) .card:not(:hover) .frame {
+    filter: blur(var(--chat-hover-blur, 1.65px));
+    opacity: var(--chat-hover-opacity, 0.75);
+    transition-delay: 80ms;
+  }
+  .card:hover {
+    z-index: 1;
+    font-weight: 600;
+  }
+  .card:hover .frame {
+    scale: var(--chat-hover-scale, 1.12);
+    translate: 0 -5px;
+    transition-delay: 80ms;
+  }
+  .card:hover .frame img,
+  .card:hover .frame span,
+  .card:hover .frame span::before,
+  .card:hover .frame span::after {
+    transition-delay: 80ms;
+  }
+}
+
+.card:focus-visible {
+  z-index: 1;
+  outline: 2px solid var(--focus);
+}
+.card:active .frame[data-art='image'] {
+  scale: 0.96;
+}
+
+.card:active .frame:not([data-art='image']) img {
+  transform: scale(0.96);
+  transition-duration: 100ms;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(24px) scale(0.85);
+  }
+}
+
+@keyframes drift {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (max-width: 640px) {
+  .showcase {
+    padding-top: 32px;
+    margin-bottom: 22px;
+  }
+  .frame {
+    height: 15vw;
+  }
+  .card:nth-of-type(even) {
+    margin-bottom: 9vw;
+  }
+  .card:nth-of-type(even) .frame {
+    height: 12vw;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .frame {
+    animation: none;
+  }
+  .frame,
+  .film,
+  .film::before,
+  .film::after,
+  .window,
+  .window svg,
+  .card,
+  .frame img,
+  .frame[data-art='image'] img,
+  .frame[data-art='image'] img:nth-child(2) {
+    transition: none;
+  }
+}

@@ -1,0 +1,65 @@
+.art {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  width: min(100cqw, 1660px);
+  height: calc(100% + min(6vh, 52px));
+  transform: translateX(-50%);
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 4% 88%, transparent);
+  opacity: var(--chat-art-opacity, var(--chat-hover-art, 1));
+  transition: opacity 440ms ease 80ms;
+}
+
+.wash {
+  opacity: 0.19;
+  filter: blur(6px);
+}
+
+:global([data-theme='dark']) .art {
+  opacity: calc(var(--chat-art-opacity, var(--chat-hover-art, 1)) * 0.78);
+}
+
+:global([data-theme='dark']) .wash {
+  opacity: 0.13;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .wash,
+  .marks {
+    animation: reveal 600ms ease-out backwards;
+  }
+  .marks {
+    animation-delay: 280ms;
+  }
+  .ribbon {
+    stroke-dasharray: 1;
+    animation: draw 900ms 120ms ease-in-out backwards;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 640px), (max-height: 540px) {
+  .art {
+    height: 100%;
+    bottom: 0;
+  }
+  .marks {
+    display: none;
+  }
+}
