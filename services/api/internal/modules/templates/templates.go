@@ -39,17 +39,18 @@ func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) 
 		if category := c.Query("category"); category != "" {
 			query = query.Where("category = ?", category)
 		} else {
-			// 推荐按分类轮流取图，每轮按内容哈希混排，避免刷新时跳位。
-			query = query.Order("ROW_NUMBER() OVER (PARTITION BY category ORDER BY id)")
+			// 发现页每轮从各分类随机取一张，再打乱同一轮的展示顺序。
+			query = query.Order("ROW_NUMBER() OVER (PARTITION BY category ORDER BY RANDOM())")
 		}
 		items := []CreationTemplate{}
-		if err := query.Order("id").Find(&items).Error; err != nil {
+		if err := query.Order("RANDOM()").Find(&items).Error; err != nil {
 			response.Error(c, apperrors.Internal())
 			return
 		}
 		for i := range items {
 			items[i].URL = "/api/creation/templates/" + items[i].ID + "/image"
 		}
+		c.Header("Cache-Control", "no-store")
 		response.JSON(c, http.StatusOK, items)
 	})
 	api.GET("/creation/templates/:id/image", func(c *gin.Context) {

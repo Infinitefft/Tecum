@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { listTemplates, type CreationTemplate } from '@/api/creation';
@@ -40,6 +40,7 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: (pr
 const templateCategories = ['发现', '人物', '建筑', '海报', '美食', '风景'];
 
 function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
+  const visitId = useId();
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const [detail, setDetail] = useState<(CreationTemplate & { preview: string }) | null>(null);
   useEffect(() => {
@@ -56,7 +57,8 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
   const [selected, setSelected] = useState('发现');
   const activeCategory = selected === '发现' ? undefined : selected;
   const templates = useQuery({
-    queryKey: ['creation-templates', activeCategory],
+    queryKey: ['creation-templates', visitId, activeCategory],
+    staleTime: Infinity,
     queryFn: ({ signal }) => listTemplates(activeCategory, signal),
   });
 
