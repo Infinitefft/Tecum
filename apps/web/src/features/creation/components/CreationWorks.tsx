@@ -20,7 +20,10 @@ function WorkCard({ image, placeholder, onDelete }: { image: CreationWork; place
   const { card, src } = useThumbnail(image);
   return (
     <div ref={card} className='creation-work' data-sized={!!(image.width && image.height)}>
-      {src ? <CreationImage src={src} original={image.url} placeholder={placeholder} onDelete={onDelete} /> : placeholder}
+      {src ? (
+        <CreationImage src={src} original={image.url} placeholder={placeholder} onDelete={onDelete}
+          originalSize={image.width && image.height ? { width: image.width, height: image.height } : undefined} />
+      ) : placeholder}
     </div>
   );
 }

@@ -7,11 +7,12 @@ import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
 type CreationImageProps = {
   src: string;
   original?: string;
+  originalSize?: { width: number; height: number };
   placeholder?: ReactNode;
   onDelete?: () => void;
 };
 
-export function CreationImage({ src, original, placeholder, onDelete }: CreationImageProps) {
+export function CreationImage({ src, original, originalSize, placeholder, onDelete }: CreationImageProps) {
   const loadOriginal = useCallback(async (signal: AbortSignal) => {
     const { data } = await apiClient.get<Blob>((original ?? src).slice(4), { responseType: 'blob', signal, timeout: 60_000 });
     return data;
@@ -40,7 +41,7 @@ export function CreationImage({ src, original, placeholder, onDelete }: Creation
     return placeholder ?? <ImageSkeleton className='creation-image-loading' />;
   }
   return (
-    <ImagePreview src={objectUrl} loadOriginal={original && original !== src ? loadOriginal : undefined} alt='AI 创作图片' label='创作图片' onDelete={onDelete}>
+    <ImagePreview src={objectUrl} originalSize={originalSize} loadOriginal={original && original !== src ? loadOriginal : undefined} alt='AI 创作图片' label='创作图片' onDelete={onDelete}>
       <button className='creation-image' type='button' aria-label='查看创作图片'>
         <img src={objectUrl} alt='AI 创作图片' onError={() => setFailed(true)} />
       </button>

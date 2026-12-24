@@ -12,6 +12,7 @@ import type { ReactElement } from 'react';
 
 interface ImagePreviewProps {
   src: string;
+  originalSize?: { width: number; height: number };
   loadOriginal?: (signal: AbortSignal) => Promise<Blob>;
   alt: string;
   label?: string;
@@ -20,13 +21,13 @@ interface ImagePreviewProps {
 }
 
 /** children 提供触发按钮，预览只接收图片信息，不依赖业务节点。 */
-export function ImagePreview({ src, loadOriginal, alt, label, onDelete, children }: ImagePreviewProps) {
+export function ImagePreview({ src, children, ...preview }: ImagePreviewProps) {
   return (
     <Dialog.Root>
       <Dialog.Trigger asChild>{children}</Dialog.Trigger>
       <Dialog.Portal>
         <Dialog.Overlay className={styles.overlay} />
-        <PreviewContent key={src} src={src} loadOriginal={loadOriginal} alt={alt} label={label} onDelete={onDelete} />
+        <PreviewContent key={src} src={src} {...preview} />
       </Dialog.Portal>
     </Dialog.Root>
   );
@@ -61,7 +62,7 @@ function useOriginal(src: string, loadOriginal: ImagePreviewProps['loadOriginal'
   return { displaySrc: original ?? src, waiting: !!loadOriginal && !original, originalFailed };
 }
 
-function PreviewContent({ src, loadOriginal, alt, label, onDelete }: Omit<ImagePreviewProps, 'children'>) {
+function PreviewContent({ src, originalSize, loadOriginal, alt, label, onDelete }: Omit<ImagePreviewProps, 'children'>) {
   const { displaySrc, waiting, originalFailed } = useOriginal(src, loadOriginal);
   const closeButton = useRef<HTMLButtonElement>(null);
   const request = useRef<AbortController | null>(null);
@@ -191,6 +192,10 @@ function PreviewContent({ src, loadOriginal, alt, label, onDelete }: Omit<ImageP
           ) : (
             <img
               className={styles.image}
+              style={originalSize && {
+                width: `min(${originalSize.width}px, var(--preview-max-height) * ${originalSize.width / originalSize.height})`,
+                aspectRatio: `${originalSize.width} / ${originalSize.height}`,
+              }}
               src={displaySrc}
               alt={alt}
               draggable={false}

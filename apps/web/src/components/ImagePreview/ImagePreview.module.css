@@ -92,7 +92,8 @@
   width: auto;
   height: auto;
   max-width: calc(100vw - 64px);
-  max-height: calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  --preview-max-height: calc(100dvh - 112px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: var(--preview-max-height);
   border-radius: 14px;
   object-fit: contain;
   opacity: 0;
