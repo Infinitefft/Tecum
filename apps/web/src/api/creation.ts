@@ -11,11 +11,6 @@ export type CreationTemplate = {
   url: string;
 };
 
-export async function listTemplateCategories(signal: AbortSignal) {
-  const response = await apiClient.get<ApiResponse<string[]>>('/creation/template-categories', { signal });
-  return response.data.data;
-}
-
 export async function listTemplates(category: string | undefined, signal: AbortSignal) {
   const response = await apiClient.get<ApiResponse<CreationTemplate[]>>('/creation/templates', {
     params: { category }, signal,

@@ -34,14 +34,6 @@ func (t CreationTemplate) ThumbnailKey(width int) string {
 }
 
 func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) {
-	api.GET("/creation/template-categories", func(c *gin.Context) {
-		categories := []string{}
-		if err := db.WithContext(c.Request.Context()).Model(&CreationTemplate{}).Distinct("category").Order("category").Pluck("category", &categories).Error; err != nil {
-			response.Error(c, apperrors.Internal())
-			return
-		}
-		response.JSON(c, http.StatusOK, categories)
-	})
 	api.GET("/creation/templates", func(c *gin.Context) {
 		query := db.WithContext(c.Request.Context())
 		if category := c.Query("category"); category != "" {

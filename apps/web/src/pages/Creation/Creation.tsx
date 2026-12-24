@@ -3,7 +3,7 @@ import { Download, X } from 'lucide-react';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
-import { listTemplateCategories, listTemplates, type CreationTemplate } from '@/api/creation';
+import { listTemplates, type CreationTemplate } from '@/api/creation';
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
@@ -37,6 +37,8 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: (pr
   );
 }
 
+const templateCategories = ['发现', '人物', '建筑', '海报', '美食', '风景'];
+
 function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
   const [detail, setDetail] = useState<(CreationTemplate & { preview: string }) | null>(null);
@@ -52,10 +54,6 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
     return () => original.removeAttribute('src');
   }, [detail]);
   const [selected, setSelected] = useState('发现');
-  const categories = useQuery({
-    queryKey: ['creation-template-categories'],
-    queryFn: ({ signal }) => listTemplateCategories(signal),
-  });
   const activeCategory = selected === '发现' ? undefined : selected;
   const templates = useQuery({
     queryKey: ['creation-templates', activeCategory],
@@ -74,7 +72,7 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
           </svg>
         </span>
         <div className='creation-categories-list'>
-          {['发现', ...(categories.data ?? [])].map((category) => (
+          {templateCategories.map((category) => (
             <button key={category} type='button' aria-pressed={selected === category}
               onClick={() => setSelected(category)}>
               {category}
@@ -82,7 +80,6 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
           ))}
         </div>
       </div>
-      {categories.isError && <button type='button' onClick={() => void categories.refetch()}>重新加载分类</button>}
       {templates.isError && <button type='button' onClick={() => void templates.refetch()}>重新加载模板</button>}
       <div className='creation-template-scroll' key={selected}>
         {templates.isPending && <MasonrySkeleton gap={12} />}
