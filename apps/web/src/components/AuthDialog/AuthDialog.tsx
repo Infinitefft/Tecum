@@ -75,7 +75,7 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
         </button>
         <video
           className='auth-media'
-          src='/brand/person_then_turtle.mp4'
+          src='/brand/模板视频.mp4'
           autoPlay
           muted
           loop

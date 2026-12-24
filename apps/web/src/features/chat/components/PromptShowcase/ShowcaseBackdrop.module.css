@@ -2,7 +2,7 @@
   position: absolute;
   bottom: -20px;
   left: 50%;
-  width: min(100cqw, 1660px);
+  width: 100cqw;
   height: calc(100% + min(6vh, 52px));
   transform: translateX(-50%);
   fill: none;
