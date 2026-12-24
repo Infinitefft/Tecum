@@ -16,6 +16,7 @@ import (
 
 	"github.com/Infinitefft/Eterion/services/api/internal/config"
 	"github.com/Infinitefft/Eterion/services/api/internal/imageproc"
+	"github.com/Infinitefft/Eterion/services/api/internal/modules/templates"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/database"
 	"github.com/Infinitefft/Eterion/services/api/internal/storage"
 	"github.com/google/uuid"
@@ -24,7 +25,8 @@ import (
 
 func main() {
 	target := flag.String("env", "development", "expected APP_ENV")
-	dry := flag.Bool("dry-run", true, "only inspect database metadata")
+	dry := flag.Bool("dry-run", true, "only inspect metadata")
+	templateMode := flag.Bool("templates", false, "process discovery templates")
 	flag.Parse()
 	cfg, err := config.Load()
 	if err != nil || flag.NArg() != 0 || (*target != "production" && *target != "development") || cfg.AppEnv != *target {
@@ -37,14 +39,39 @@ func main() {
 		log.Fatal("database connection failed")
 	}
 	var store storage.FileStore
-	if !*dry {
+	if !*dry || *templateMode {
 		store, err = storage.New(cfg)
 		if err != nil || store == nil {
 			log.Fatal("file storage unavailable")
 		}
 	}
 	start := time.Now()
-	s, err := run(ctx, db, store, *dry)
+	var s stats
+	if *templateMode {
+		local, ok := store.(*storage.Local)
+		if !ok {
+			log.Fatal("templates require local storage")
+		}
+		var rows []templates.CreationTemplate
+		if err = db.WithContext(ctx).Select("id", "width").Order("id").Find(&rows).Error; err != nil {
+			log.Fatal("cannot list templates")
+		}
+		for _, row := range rows {
+			if ctx.Err() != nil {
+				log.Fatal(ctx.Err())
+			}
+			s.scanned++
+			if e := fillTemplate(ctx, local, row, *dry, &s); e != nil {
+				s.failed++
+				log.Printf("template=%s failed: %v", row.ID, e)
+				if s.failed >= 3 && s.updated == 0 {
+					log.Fatal("check template storage")
+				}
+			}
+		}
+	} else {
+		s, err = run(ctx, db, store, *dry)
+	}
 	fmt.Printf("dry_run=%t scanned=%d pending=%d skipped=%d updated=%d failed=%d originals_read_bytes=%d thumbnails_written=%d thumbnail_bytes=%d elapsed=%s\n", *dry, s.scanned, s.pending, s.skipped, s.updated, s.failed, s.read, s.written, s.bytes, time.Since(start))
 	if err != nil {
 		log.Fatal(err)
@@ -52,6 +79,60 @@ func main() {
 	if s.failed > 0 {
 		log.Fatal("retry to fill remaining thumbnails")
 	}
+}
+
+func fillTemplate(ctx context.Context, store *storage.Local, row templates.CreationTemplate, dry bool, s *stats) error {
+	existing := map[string]string{}
+	for _, w := range []int{imageproc.Small, imageproc.Medium, imageproc.Large} {
+		if w >= row.Width {
+			continue
+		}
+		key := row.ThumbnailKey(w)
+		f, err := store.OpenLocal(key)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		f.Close()
+		existing[strconv.Itoa(w)] = key
+	}
+	if !needsWork(&row.Width, existing) {
+		s.skipped++
+		return nil
+	}
+	s.pending++
+	if dry {
+		return nil
+	}
+	body, err := store.Get(ctx, row.ObjectKey())
+	if err != nil {
+		return errors.New("original unavailable")
+	}
+	const limit = 32 << 20
+	data, err := io.ReadAll(io.LimitReader(body, limit+1))
+	body.Close()
+	if err != nil || len(data) > limit {
+		return errors.New("cannot read original within 32 MiB")
+	}
+	s.read += int64(len(data))
+	result, err := imageproc.MissingThumbnails(ctx, data, existing)
+	if err != nil {
+		return err
+	}
+	if result.Width != row.Width {
+		return errors.New("template width mismatch")
+	}
+	for width, jpeg := range result.JPEGs {
+		if err := store.Put(ctx, row.ThumbnailKey(width), "image/jpeg", jpeg); err != nil {
+			return err
+		}
+		s.written++
+		s.bytes += int64(len(jpeg))
+	}
+	s.updated++
+	return nil
 }
 
 type stats struct {

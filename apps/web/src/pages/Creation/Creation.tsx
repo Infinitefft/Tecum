@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Download, X } from 'lucide-react';
-import { useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { listTemplateCategories, listTemplates, type CreationTemplate } from '@/api/creation';
@@ -18,18 +18,30 @@ import { useAuthStore } from '@/store/auth-store';
 
 import './Creation.less';
 
-function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: () => void }) {
+function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: (preview: string) => void }) {
+  const card = useRef<HTMLDivElement>(null);
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry.contentRect.width) return;
+      const target = entry.contentRect.width * window.devicePixelRatio;
+      const width = target <= 320 ? 320 : target <= 640 ? 640 : 960;
+      setSrc(width < image.width ? `${image.url}?width=${width}` : image.url);
+    });
+    if (card.current) observer.observe(card.current);
+    return () => observer.disconnect();
+  }, [image]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   return (
-    <div className='creation-work' style={{ aspectRatio: `${image.width} / ${image.height}` }}>
+    <div ref={card} className='creation-work' style={{ aspectRatio: `${image.width} / ${image.height}` }}>
       {status === 'loading' && <ImageSkeleton width='100%' height='100%' borderRadius={16} />}
       {status === 'failed' ? <div className='creation-template-error'>图片加载失败</div> : (
-        <img className='creation-work-thumbnail' src={image.url} alt={image.title}
+        src && <img className='creation-work-thumbnail' src={src} alt={image.title}
           width={image.width} height={image.height} data-ready={status === 'ready'}
           onLoad={() => setStatus('ready')} onError={() => setStatus('failed')} />
       )}
       {status === 'ready' && (
-        <button className='creation-template-open' type='button' aria-label={`查看模板：${image.title}`} onClick={onOpen} />
+        <button className='creation-template-open' type='button' aria-label={`查看模板：${image.title}`} onClick={() => onOpen(src)} />
       )}
     </div>
   );
@@ -37,7 +49,18 @@ function TemplateImage({ image, onOpen }: { image: CreationTemplate; onOpen: () 
 
 function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
   const [dialog, setDialog] = useState<HTMLDialogElement | null>(null);
-  const [detail, setDetail] = useState<CreationTemplate | null>(null);
+  const [detail, setDetail] = useState<(CreationTemplate & { preview: string }) | null>(null);
+  useEffect(() => {
+    if (!detail || detail.preview === detail.url) return;
+    const original = new Image();
+    original.src = detail.url;
+    void original.decode().then(() => {
+      setDetail(current => current === detail ? { ...detail, preview: detail.url } : current);
+    }).catch(() => {
+      // 原图不可用时保留已经显示的缩略图。
+    });
+    return () => original.removeAttribute('src');
+  }, [detail]);
   const [selected, setSelected] = useState('发现');
   const categories = useQuery({
     queryKey: ['creation-template-categories'],
@@ -78,8 +101,8 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
             id: image.id,
             aspectRatio: image.width / image.height,
             placeholder: <ImageSkeleton width='100%' height='100%' borderRadius={16} />,
-            content: <TemplateImage image={image} onOpen={() => {
-              setDetail(image);
+            content: <TemplateImage image={image} onOpen={(preview) => {
+              setDetail({ ...image, preview });
               dialog?.showModal();
             }} />,
           }))} />
@@ -93,7 +116,7 @@ function Recommendations({ onUse }: { onUse: (prompt: string) => void }) {
         {detail && (
           <Glass className='creation-template-detail'
             style={{ '--creation-template-ratio': detail.width / detail.height } as CSSProperties}>
-            <img src={detail.url} alt={detail.title} width={detail.width} height={detail.height} />
+            <img src={detail.preview} alt={detail.title} width={detail.width} height={detail.height} />
             <div className='creation-template-info'>
               <AppTooltip label='下载图片' side='bottom' container={dialog}>
                 <a className='creation-template-download' href={detail.url} download={`${detail.title}.png`} aria-label='下载图片'>

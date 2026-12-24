@@ -4,7 +4,9 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strconv"
 
+	"github.com/Infinitefft/Eterion/services/api/internal/imageproc"
 	apperrors "github.com/Infinitefft/Eterion/services/api/internal/shared/errors"
 	"github.com/Infinitefft/Eterion/services/api/internal/shared/response"
 	"github.com/Infinitefft/Eterion/services/api/internal/storage"
@@ -26,6 +28,10 @@ type CreationTemplate struct {
 const ObjectPrefix = "templates/"
 
 func (t CreationTemplate) ObjectKey() string { return ObjectPrefix + t.ID + ".png" }
+
+func (t CreationTemplate) ThumbnailKey(width int) string {
+	return ObjectPrefix + t.ID + "_" + strconv.Itoa(width) + ".jpg"
+}
 
 func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) {
 	api.GET("/creation/template-categories", func(c *gin.Context) {
@@ -55,6 +61,14 @@ func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) 
 		response.JSON(c, http.StatusOK, items)
 	})
 	api.GET("/creation/templates/:id/image", func(c *gin.Context) {
+		width := 0
+		if raw, ok := c.GetQuery("width"); ok {
+			width, _ = strconv.Atoi(raw)
+			if strconv.Itoa(width) != raw || (width != imageproc.Small && width != imageproc.Medium && width != imageproc.Large) {
+				c.Status(http.StatusBadRequest)
+				return
+			}
+		}
 		var item CreationTemplate
 		result := db.WithContext(c.Request.Context()).Select("id").Where("id = ?", c.Param("id")).Limit(1).Find(&item)
 		if result.Error != nil {
@@ -69,16 +83,29 @@ func RegisterRoutes(api *gin.RouterGroup, db *gorm.DB, store storage.FileStore) 
 			c.Status(http.StatusServiceUnavailable)
 			return
 		}
-		body, err := store.Get(c.Request.Context(), item.ObjectKey())
-		if err != nil {
-			c.Status(http.StatusBadGateway)
-			return
+		var body io.ReadCloser
+		mime, cache := "image/png", "public, max-age=31536000, immutable"
+		if width != 0 {
+			cache = "no-store"
+			if local, ok := store.(*storage.Local); ok {
+				if file, err := local.OpenLocal(item.ThumbnailKey(width)); err == nil {
+					body, mime, cache = file, "image/jpeg", "public, max-age=31536000, immutable"
+				}
+			}
+		}
+		if body == nil {
+			original, err := store.Get(c.Request.Context(), item.ObjectKey())
+			if err != nil {
+				c.Status(http.StatusBadGateway)
+				return
+			}
+			body = original
 		}
 		defer body.Close()
-		c.Header("Cache-Control", "public, max-age=31536000, immutable")
-		c.Header("Content-Type", "image/png")
+		c.Header("Cache-Control", cache)
+		c.Header("Content-Type", mime)
 		c.Header("X-Content-Type-Options", "nosniff")
-		if _, err = io.Copy(c.Writer, body); err != nil {
+		if _, err := io.Copy(c.Writer, body); err != nil {
 			slog.Warn("read template image failed", "id", item.ID, "error", err)
 		}
 	})

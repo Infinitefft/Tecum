@@ -15,6 +15,7 @@ AGENTS.md
 !/services/api/docs/spec.go
 /scripts/
 /apps/web/scripts/
+# Includes local API files under /storage/files/
 /storage/
 /monitor/
 /.run-records/

@@ -40,7 +40,8 @@ func New(cfg config.Config) (Store, error) {
 		return legacy, nil
 	}
 	u, err := url.Parse(cfg.FileOrigin)
-	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || cfg.JWTAccessSecret == "" {
+	devLoopback := err == nil && cfg.AppEnv == "development" && u.Scheme == "http" && u.Hostname() == "localhost"
+	if err != nil || (u.Scheme != "https" && !devLoopback) || u.Hostname() == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.Fragment != "" || cfg.JWTAccessSecret == "" {
 		return nil, errors.New("invalid FILE_PUBLIC_ORIGIN or missing signing secret")
 	}
 	if err = os.MkdirAll(cfg.FileDir, 0700); err != nil {
@@ -53,7 +54,8 @@ func validKey(key string) bool {
 	return fs.ValidPath(key) && !strings.ContainsAny(key, "\\:\x00") && (strings.HasPrefix(key, "creation/") || strings.HasPrefix(key, "templates/") || strings.HasPrefix(key, "knowledge/"))
 }
 
-func (s *Local) open(key string) (*os.File, error) {
+// OpenLocal 只读本地文件，避免为尚未生成的派生图请求旧 OSS。
+func (s *Local) OpenLocal(key string) (*os.File, error) {
 	if !validKey(key) {
 		return nil, fs.ErrInvalid
 	}
@@ -61,7 +63,7 @@ func (s *Local) open(key string) (*os.File, error) {
 }
 
 func (s *Local) Get(ctx context.Context, key string) (io.ReadCloser, error) {
-	f, err := s.open(key)
+	f, err := s.OpenLocal(key)
 	if errors.Is(err, fs.ErrNotExist) && s.legacy != nil {
 		return s.legacy.Get(ctx, key)
 	}
@@ -138,7 +140,7 @@ func (s *Local) write(ctx context.Context, key string, src io.Reader, exclusive 
 
 // Migrate 只复制缺失的历史文件，保留 OSS 原件。
 func (s *Local) Migrate(ctx context.Context, key string, dry bool) (bool, error) {
-	f, err := s.open(key)
+	f, err := s.OpenLocal(key)
 	if err == nil {
 		defer f.Close()
 		info, e := f.Stat()
@@ -179,7 +181,7 @@ func (s *Local) SignedURL(ctx context.Context, key string) (string, error) {
 	if !validKey(key) || strings.HasPrefix(key, "knowledge/") {
 		return "", fs.ErrInvalid
 	}
-	f, err := s.open(key)
+	f, err := s.OpenLocal(key)
 	if errors.Is(err, fs.ErrNotExist) && s.legacy != nil {
 		return s.legacy.SignedURL(ctx, key)
 	}
@@ -199,7 +201,7 @@ func (s *Local) ServeReference(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	f, err := s.open(key)
+	f, err := s.OpenLocal(key)
 	if err != nil {
 		http.NotFound(w, r)
 		return

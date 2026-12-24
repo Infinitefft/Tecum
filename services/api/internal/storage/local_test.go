@@ -44,7 +44,7 @@ func TestLocalMigration(t *testing.T) {
 	if missing, err := dest.Migrate(ctx, key, true); !missing || err != nil {
 		t.Fatal(missing, err)
 	}
-	if _, err := dest.open(key); !errors.Is(err, fs.ErrNotExist) {
+	if _, err := dest.OpenLocal(key); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatal(err)
 	}
 	if missing, err := dest.Migrate(ctx, key, false); !missing || err != nil {
