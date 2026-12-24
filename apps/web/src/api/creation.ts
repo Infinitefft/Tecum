@@ -1,4 +1,4 @@
-import { apiClient } from '@/api/client';
+import { apiClient, publicApiClient } from '@/api/client';
 import type { ApiResponse } from '@/types/api';
 
 export type CreationTemplate = {
@@ -12,7 +12,7 @@ export type CreationTemplate = {
 };
 
 export async function listTemplates(category: string | undefined, signal: AbortSignal) {
-  const response = await apiClient.get<ApiResponse<CreationTemplate[]>>('/creation/templates', {
+  const response = await publicApiClient.get<ApiResponse<CreationTemplate[]>>('/creation/templates', {
     params: { category }, signal,
   });
   return response.data.data;
