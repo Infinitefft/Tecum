@@ -1,5 +1,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
+import { routePaths } from '@/app/routePaths';
 import {
   NewChatComposer,
   type NewChatComposerHandle,
@@ -30,6 +32,7 @@ export function Chat() {
 }
 
 function NewConversation() {
+  const navigate = useNavigate();
   const composerRef = useRef<NewChatComposerHandle>(null);
   const [welcomeMessage] = useState(
     () => welcomeMessages[Math.floor(Math.random() * welcomeMessages.length)],
@@ -38,7 +41,15 @@ function NewConversation() {
   return (
     <div className='chat-new-conversation'>
       <div className='chat-new-conversation-content'>
-        <PromptShowcase onSelect={(item) => composerRef.current?.applyPromptStarter(item.prompt)} />
+        <PromptShowcase
+          onSelect={(item) => {
+            if (item.id === 'image' || item.id === 'video') {
+              void navigate(routePaths.creation);
+              return;
+            }
+            composerRef.current?.applyPromptStarter(item.prompt);
+          }}
+        />
         <div className='chat-interaction-shell'>
           <Suspense fallback={<div className='wake-field-loading' aria-hidden='true' />}>
             <WakeField />

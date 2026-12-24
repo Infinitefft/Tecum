@@ -72,7 +72,8 @@
   height: min(11vh, 96px);
 }
 
-.frame img {
+.frame img,
+.player {
   display: block;
   width: 100%;
   height: 100%;
@@ -143,12 +144,12 @@
   transform: translate(-6%, 0) rotate(4deg);
 }
 
-.frame[data-art='video'] img {
+.player {
   transform: translate(5%, 0) rotate(-3deg);
 }
 
 .frame[data-art='web'] img,
-.frame[data-art='video'] img {
+.player {
   position: relative;
 }
 
@@ -228,7 +229,7 @@
 .card:is(:hover, :focus-visible) .frame[data-art='web'] img {
   transform: translate(-13%, 4%);
 }
-.card:is(:hover, :focus-visible) .frame[data-art='video'] img {
+.card:is(:hover, :focus-visible) .player {
   transform: translate(9%, 5%);
 }
 
@@ -251,6 +252,7 @@
     transition-delay: 80ms;
   }
   .card:hover .frame img,
+  .card:hover .player,
   .card:hover .frame span,
   .card:hover .frame span::before,
   .card:hover .frame span::after {
@@ -266,7 +268,8 @@
   scale: 0.96;
 }
 
-.card:active .frame:not([data-art='image']) img {
+.card:active .frame:not([data-art='image']) img,
+.card:active .player {
   transform: scale(0.96);
   transition-duration: 100ms;
 }
@@ -313,6 +316,7 @@
   .window svg,
   .card,
   .frame img,
+  .player,
   .frame[data-art='image'] img,
   .frame[data-art='image'] img:nth-child(2) {
     transition: none;
