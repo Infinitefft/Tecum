@@ -7,7 +7,6 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { getApiError } from '@/api/errors';
 import { deleteThread, updateThreadTitle } from '@/api/im';
 import { createChatDetailPath, createCreationDetailPath, routePaths } from '@/app/routePaths';
-import deleteIconUrl from '@/assets/icons/chat-delete.svg';
 import chatHistoryIcon from '@/assets/icons/chat-history.svg';
 import renameIconUrl from '@/assets/icons/chat-rename.svg';
 import inspirationWindowIcon from '@/assets/icons/inspiration-window.svg';
@@ -271,13 +270,8 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
               className='conversation-menu-item is-delete'
               onSelect={openDeleteDialog}
             >
-              <img
-                className='conversation-menu-icon'
-                src={deleteIconUrl}
-                alt=''
-                aria-hidden='true'
-              />
-              <span>删除</span>
+              <span className='conversation-menu-icon' aria-hidden='true' />
+              <span>删除会话</span>
             </DropdownMenu.Item>
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
@@ -302,7 +296,8 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
 
       {isDeleteDialogOpen ? (
         <DeleteConfirmDialog
-          title='删除这个会话？'
+          title='删除会话？'
+          danger
           description={`“${displayTitle}”中的消息将一并删除，此操作无法恢复。`}
           error={deleteError}
           isDeleting={isDeleting}

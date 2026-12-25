@@ -35,6 +35,7 @@ type Input struct {
 }
 
 type ImageGenerationOptions struct {
+	ModelID     string `json:"modelId,omitempty"`
 	AspectRatio string `json:"aspectRatio"`
 	Resolution  string `json:"resolution"`
 	// nil 沿用官方默认开启；使用指针确保显式 false 不被 omitempty 丢弃。

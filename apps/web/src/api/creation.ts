@@ -1,6 +1,30 @@
 import { apiClient, publicApiClient } from '@/api/client';
 import type { ApiResponse } from '@/types/api';
 
+export type CreationMode = 'image' | 'video';
+
+export type CreationModel = {
+  id: string;
+  name: string;
+  icon_url: string;
+  available: boolean;
+  capabilities: {
+    aspectRatios?: string[];
+    resolutions?: string[];
+    watermark?: boolean;
+    minSeconds?: number;
+    maxSeconds?: number;
+  };
+  defaults: { aspectRatio?: string; resolution?: string; watermark?: boolean };
+};
+
+type CreationCatalog = Record<CreationMode, { defaultModelId: string; models: CreationModel[] | null }>;
+
+export async function listCreationModels(signal: AbortSignal) {
+  const response = await apiClient.get<ApiResponse<CreationCatalog>>('/creation/models', { signal });
+  return response.data.data;
+}
+
 export type CreationTemplate = {
   id: string;
   category: string;

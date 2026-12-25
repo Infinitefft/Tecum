@@ -67,9 +67,16 @@ func (s *aliyunSMS) Verify(ctx context.Context, phone, code string) error {
 		VerifyCode:  &code,
 	}, &dara.RuntimeOptions{})
 	if err != nil || resp == nil || resp.Body == nil {
+		var sdkErr *tea.SDKError
+		if errors.As(err, &sdkErr) && dara.StringValue(sdkErr.Code) == "isv.ValidateFail" {
+			return invalidSMSCode()
+		}
 		return smsError(err, "")
 	}
 	body := resp.Body
+	if dara.StringValue(body.Code) == "isv.ValidateFail" {
+		return invalidSMSCode()
+	}
 	if dara.StringValue(body.Code) != "OK" || !dara.BoolValue(body.Success) || body.Model == nil {
 		return smsError(nil, dara.StringValue(body.Code))
 	}
@@ -77,10 +84,14 @@ func (s *aliyunSMS) Verify(ctx context.Context, phone, code string) error {
 	case "PASS":
 		return nil
 	case "UNKNOWN":
-		return apperrors.New(http.StatusUnauthorized, "AUTH_SMS_CODE_INVALID", "验证码错误或已过期", "CHECK_CODE")
+		return invalidSMSCode()
 	default:
 		return smsError(nil, "")
 	}
+}
+
+func invalidSMSCode() error {
+	return apperrors.New(http.StatusUnauthorized, "AUTH_SMS_CODE_INVALID", "验证码错误或已过期", "CHECK_CODE")
 }
 
 // SDK 错误可能包含请求参数，只提取错误码。

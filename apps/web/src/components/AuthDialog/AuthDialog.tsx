@@ -167,7 +167,8 @@ function PhoneLoginForm({ onSuccess }: { onSuccess: () => void }) {
       if (message) form.setError(name, { message }, { shouldFocus: true });
     }
     if (apiError.code === 'AUTH_SMS_CODE_INVALID') {
-      form.setError('code', { message: apiError.message }, { shouldFocus: true });
+      form.setError('code', { message: '验证码错误或已过期，请重新输入或获取验证码' }, { shouldFocus: true });
+      return;
     }
     setNotice(apiError.message);
   };

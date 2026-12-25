@@ -496,14 +496,16 @@
   }
 
   &.is-delete {
-    color: var(--ink);
+    color: var(--danger);
 
     .conversation-menu-icon {
-      filter: var(--mono-icon);
+      filter: none;
+      background: currentColor;
+      mask: url('../../../assets/icons/chat-delete.svg') center / contain no-repeat;
     }
 
     &[data-highlighted] {
-      background: var(--hover);
+      background: var(--danger-soft);
     }
   }
 }
@@ -594,6 +596,21 @@
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.4;
+}
+
+.conversation-delete-dialog[data-danger='true'] {
+  h2 { color: var(--danger); }
+
+  .conversation-delete-confirm {
+    border-color: var(--danger);
+    background: var(--danger);
+    color: var(--on-danger);
+
+    &:hover:not(:disabled) {
+      border-color: var(--danger-hover);
+      background: var(--danger-hover);
+    }
+  }
 }
 
 .conversation-dialog-actions {

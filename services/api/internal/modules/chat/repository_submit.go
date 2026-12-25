@@ -373,5 +373,5 @@ func sameImageOptions(a, b *ImageGenerationOptions) bool {
 	// 旧记录缺省水印等价于官方默认开启；比较布尔值而非指针地址。
 	aWatermark := a.Watermark == nil || *a.Watermark
 	bWatermark := b.Watermark == nil || *b.Watermark
-	return a.AspectRatio == b.AspectRatio && a.Resolution == b.Resolution && aWatermark == bWatermark
+	return a.ModelID == b.ModelID && a.AspectRatio == b.AspectRatio && a.Resolution == b.Resolution && aWatermark == bWatermark
 }

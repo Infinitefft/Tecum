@@ -34,6 +34,7 @@ export type RequestId = string;
 export type ModelId = string;
 
 export interface ImageGenerationOptions {
+  modelId?: string;
   aspectRatio: 'auto' | '1:1' | '4:3' | '3:4' | '16:9' | '9:16' | '3:2' | '2:3' | '21:9';
   resolution: '1K' | '1.5K' | '2K';
   watermark?: boolean;

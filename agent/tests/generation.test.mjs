@@ -51,14 +51,20 @@ test('只展示的模型不参与客户端创建，目录不返回密钥', async
 test('千问限制参考图数量、适配像素上限并沿用 Go 图片保存接口', async t => {
   const tool = createGenerateImageTool(settings);
   assert.equal(tool.schema.safeParse({ prompt: 'test', referenceImageIndexes: [1,2,3,4] }).success, false);
+  const mixed = createGenerateImageTool(loadSettings({
+    ALIBABA_API_KEY: 'test', ALIBABA_BASE_URL: 'https://example.test/v1/',
+    ALIBABA_IMAGE_MODEL: 'qwen-image-3.0', QWEN_3_8_FLASH_MODEL: 'qwen3.8-flash',
+    BYTEDANCE_IMAGE_MODEL: 'seedream', BYTEDANCE_API_KEY: 'test',
+    DEFAULT_IMAGE_MODEL_ID: 'bytedance-image',
+  }));
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     calls.push([String(url), init.body && JSON.parse(init.body)]);
     return Response.json([[], { data: [{ url: 'https://example.test/image.png' }] }, { imageIndex: 1, prompt: 'test', url: '/saved' }][calls.length - 1]);
   });
-  await tool.invoke({ prompt: 'test', referenceImageIndexes: [] }, { context: {
+  await mixed.invoke({ prompt: 'test', referenceImageIndexes: [] }, { context: {
     imageService: { runId: 'e5145fbb-27f7-4483-81e7-46499e9ce6f5', historyToken: 'test' },
-    imageOptions: { aspectRatio: '16:9', resolution: '2K', watermark: false },
+    imageOptions: { modelId: 'alibaba-image', aspectRatio: '16:9', resolution: '2K', watermark: false },
   } });
   assert.equal(calls[1][0], 'https://example.test/v1/images/generations');
   assert.equal(calls[1][1].size, '2688x1512');

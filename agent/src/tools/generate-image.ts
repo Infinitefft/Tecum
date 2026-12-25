@@ -65,16 +65,20 @@ function moderationMessage(code: string | undefined): string | undefined {
 
 export function createGenerateImageTool(settings: Settings) {
   const generation = settings.generation;
-  const config = generation?.image.models.find((entry) => entry.id === generation.image.defaultModelId);
-  const qwen = config?.platform === 'alibaba';
-  const maxReferences = qwen ? 3 : 10;
+  const maxReferences = generation?.image.models.some(m => m.platform === 'bytedance') ? 10 : 3;
   return tool(async ({ prompt, referenceImageIndexes }, runtime) => {
+    const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }), imageOptions: imageOptionsSchema.optional() }).parse(runtime.context);
+    const options = context.imageOptions;
+    const modelId = options?.modelId ?? generation?.image.defaultModelId;
+    const config = generation?.image.models.find((entry) => entry.id === modelId);
     if (!generation || !config) throw new ImageToolError('尚未配置生图模型', { stage: 'configuration' });
     if (!supportsImage(config)) throw new ImageToolError('所选生图渠道尚未接入', { stage: 'configuration' });
     const apiKey = generation.platforms[config.platform].apiKey;
     if (!apiKey) throw new ImageToolError('尚未配置生图服务凭证', { stage: 'configuration' });
-    const context = z.object({ imageService: z.object({ runId: z.uuid(), historyToken: z.string().min(1) }), imageOptions: imageOptionsSchema.optional() }).parse(runtime.context);
-    const options = context.imageOptions;
+    const qwen = config.platform === 'alibaba';
+    if (qwen && referenceImageIndexes.length > 3) {
+      throw new ImageToolError('千问最多支持 3 张参考图', { stage: 'reference' });
+    }
     let size: string | undefined;
     if (options) {
       const sizes = qwen && options.resolution === '2K' ? QWEN_2K : IMAGE_SIZES[options.resolution];

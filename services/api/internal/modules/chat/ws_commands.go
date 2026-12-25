@@ -199,6 +199,22 @@ func (r *CommandRouter) validateMessageCommand(
 	if payload.Content == "" || utf8.RuneCountInString(payload.Content) > maxUserMessageRunes {
 		return payload, uuid.Nil, "", invalidEnvelope("消息不能为空且不能超过 32768 个字符")
 	}
+	// 生图模型与负责工具调用的聊天模型各自校验。旧客户端省略时沿用默认配置。
+	if options := payload.ImageOptions; options != nil && options.ModelID != "" {
+		catalog, ok := r.models.(interface{ CreationModels() agent.CreationCatalog })
+		available := false
+		if ok {
+			for _, model := range catalog.CreationModels().Image.Models {
+				if model.ID == options.ModelID && model.Available {
+					available = true
+					break
+				}
+			}
+		}
+		if !available {
+			return payload, uuid.Nil, "", invalidEnvelope("所选图片模型暂不可用")
+		}
+	}
 	modelID, businessError := r.resolveModelID(payload.ModelID)
 	return payload, messageID, modelID, businessError
 }

@@ -4,6 +4,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 
 import { createCreationDetailPath } from '@/app/routePaths';
 import imageGenerationIcon from '@/assets/icons/image-generation.svg';
+import videoGenerationIcon from '@/assets/icons/video-generation.svg';
 import { selectIsChatBusy } from '@/features/chat/model/chatSelectors';
 import { getIMService } from '@/service/im';
 import type { ImageGenerationOptions } from '@/service/im/protocol';
@@ -13,6 +14,13 @@ import { useIMStore } from '@/store/im-store';
 import { ComposerDecoration } from './ComposerDecoration/ComposerDecoration';
 import './CreationComposer.less';
 import { CreationParameters } from './CreationParameters';
+import { CreationSelector } from './CreationSelector';
+import { useCreationModels } from './useCreationModels';
+
+const modes = [
+  { id: 'image', name: '图片生成', icon_url: imageGenerationIcon },
+  { id: 'video', name: '视频生成', icon_url: videoGenerationIcon },
+] as const;
 
 export type CreationComposerHandle = { fillPrompt: (text: string) => void };
 
@@ -32,7 +40,9 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
   const [prompt, setPrompt] = useState('');
   const content = prompt.trim();
   const hasText = content.length > 0;
-  const [imageOptions, setImageOptions] = useState<ImageGenerationOptions>(initialOptions ?? { aspectRatio: 'auto', resolution: '1.5K', watermark: false });
+  const { query, mode, setMode, model, models, value, update, imageOptions } =
+    useCreationModels(Boolean(user), sessionVersion, initialOptions);
+  const preview = mode === 'video' || model?.available === false;
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const locked = useRef(false);
@@ -61,7 +71,7 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
       requestAuth();
       return;
     }
-    if (!connected || !ready || busy) return;
+    if (!imageOptions || !connected || !ready || busy) return;
     locked.current = true;
     setSending(true);
     setError(null);
@@ -103,11 +113,11 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
     }
   }
 
-  const canSubmit = hasText && !sending && (!user || (connected && ready && !busy));
+  const canSubmit = hasText && !sending && !preview && (!user || (imageOptions && connected && ready && !busy));
   return (
     <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
       <ComposerDecoration hasText={hasText} playIntro={!threadId} containerRef={containerRef} />
-      <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的图片</label>
+      <label className='sr-only' htmlFor='creation-prompt'>描述你想创作的画面</label>
       <textarea ref={inputRef} id='creation-prompt' value={prompt} rows={3} disabled={sending}
         placeholder='描述你想创作的画面，试着说说主体、场景和风格…'
         aria-describedby={error ? 'creation-submit-error' : undefined}
@@ -120,13 +130,23 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
         }} />
       <div className='creation-composer-toolbar'>
         <div className='creation-parameters'>
-          <span className='creation-mode'><img src={imageGenerationIcon} width={17} height={17} alt='' aria-hidden='true' />图片生成</span>
-          <span className='creation-model' aria-label='当前模型 Seedream'>Seedream</span>
-          <div className='creation-parameter-controls'>
-            <CreationParameters value={imageOptions} onChange={setImageOptions} disabled={sending || busy} />
-          </div>
+          <CreationSelector label='创作类型' choices={[...modes]} selected={mode === 'image' ? modes[0] : modes[1]}
+            disabled={sending || busy} onSelect={choice => { setMode(choice.id); setError(null); }} />
+          {model ? <>
+            <CreationSelector label='创作模型' choices={models} selected={model} disabled={sending || busy}
+              onSelect={choice => { update({ ...value, modelId: choice.id }); setError(null); }} />
+            {value.resolution && <div className='creation-parameter-controls'>
+              <CreationParameters key={model.id} capabilities={model.capabilities}
+                value={value} onChange={update} disabled={sending || busy} />
+            </div>}
+            {preview && <small className='creation-preview'>仅预览 · 暂未开放生成</small>}
+          </> : <button type='button' className='creation-parameter-trigger'
+            disabled={!!user && query.isPending}
+            onClick={() => user ? void query.refetch() : requestAuth()}>
+            {!user ? '登录后选择模型' : query.isError ? '加载失败，点击重试' : query.isPending ? '加载中…' : '暂无模型，点击刷新'}
+          </button>}
         </div>
-        <button className='creation-send' type='submit' disabled={!canSubmit} aria-label='发送创作描述'>
+        <button title={preview ? '该模型仅供预览，暂未开放生成' : undefined} className='creation-send' type='submit' disabled={!canSubmit} aria-label='发送创作描述'>
           <ArrowUp size={21} strokeWidth={1.8} aria-hidden='true' />
         </button>
       </div>
