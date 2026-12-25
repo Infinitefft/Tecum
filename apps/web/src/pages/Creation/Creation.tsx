@@ -150,6 +150,7 @@ export function Creation() {
   const composer = useRef<CreationComposerHandle>(null);
   const [searchParams] = useSearchParams();
   const isWorks = searchParams.get('view') === 'works';
+  const initialMode = searchParams.get('mode') === 'video' ? 'video' : 'image';
   const [expanded, setExpanded] = useState(false);
   const page = useRef<HTMLElement>(null);
   const previousTop = useRef<number | undefined>(undefined);
@@ -209,7 +210,7 @@ export function Creation() {
               <h1>今天，想把什么变成画面？</h1>
             </div>
 
-            <CreationComposer key={sessionVersion} ref={composer} />
+            <CreationComposer key={`${sessionVersion}-${initialMode}`} ref={composer} initialMode={initialMode} />
           </div>
           <Recommendations expanded={expanded} onToggle={toggleGallery} onUse={(text) => {
             if (expanded) toggleGallery();

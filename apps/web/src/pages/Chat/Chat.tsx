@@ -44,7 +44,7 @@ function NewConversation() {
         <PromptShowcase
           onSelect={(item) => {
             if (item.id === 'image' || item.id === 'video') {
-              void navigate(routePaths.creation);
+              void navigate(item.id === 'video' ? `${routePaths.creation}?mode=video` : routePaths.creation);
               return;
             }
             composerRef.current?.applyPromptStarter(item.prompt);

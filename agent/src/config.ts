@@ -224,7 +224,7 @@ function loadGenerationConfig(environ: NodeJS.ProcessEnv): GenerationConfig {
     const defaultKey = `DEFAULT_${kind.toUpperCase()}_MODEL_ID`;
     const fallback = kind === 'image'
       ? result.image.models.find(entry => supportsImage(entry) && platforms[entry.platform].apiKey)
-      : result.video.models[0];
+      : result.video.models.find(entry => entry.model === 'kling-video-v3-omni') ?? result.video.models[0];
     const defaultId = value(environ, defaultKey, fallback?.id);
     if (defaultId && !result[kind].models.some((entry) => entry.id === defaultId)) {
       const availableIds = result[kind].models.map((entry) => entry.id).join(', ') || '(none)';

@@ -10,7 +10,7 @@ function compatible(choices?: string[], current?: string, fallback?: string) {
   return choices?.find(item => item === current) ?? choices?.find(item => item === fallback) ?? choices?.[0];
 }
 
-export function useCreationModels(enabled: boolean, sessionVersion: number, initial?: ImageGenerationOptions) {
+export function useCreationModels(enabled: boolean, sessionVersion: number, initialMode: CreationMode, initial?: ImageGenerationOptions) {
   const query = useQuery({
     queryKey: ['creation', 'models', sessionVersion],
     queryFn: ({ signal }) => listCreationModels(signal),
@@ -18,7 +18,7 @@ export function useCreationModels(enabled: boolean, sessionVersion: number, init
     staleTime: 300_000,
     retry: 1,
   });
-  const [mode, setMode] = useState<CreationMode>('image');
+  const [mode, setMode] = useState<CreationMode>(initialMode);
   const [settings, setSettings] = useState<Record<CreationMode, CreationSettings>>({
     image: initial ?? {}, video: {},
   });
@@ -26,9 +26,8 @@ export function useCreationModels(enabled: boolean, sessionVersion: number, init
   const models = group?.models ?? [];
   const current = settings[mode];
   const model = models.find(item => item.id === current.modelId)
-    ?? models.find(item => item.id === group?.defaultModelId && item.available)
+    ?? models.find(item => item.id === group?.defaultModelId && (mode === 'video' || item.available))
     ?? models.find(item => item.available)
-    ?? models.find(item => item.id === 'alibaba-video')
     ?? models.at(0);
   const caps = model?.capabilities;
   const defaults = model?.defaults;

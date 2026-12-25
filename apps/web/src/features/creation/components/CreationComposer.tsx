@@ -2,6 +2,7 @@ import { ArrowUp } from 'lucide-react';
 import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 
+import type { CreationMode } from '@/api/creation';
 import { createCreationDetailPath } from '@/app/routePaths';
 import imageGenerationIcon from '@/assets/icons/image-generation.svg';
 import videoGenerationIcon from '@/assets/icons/video-generation.svg';
@@ -24,7 +25,8 @@ const modes = [
 
 export type CreationComposerHandle = { fillPrompt: (text: string) => void };
 
-export function CreationComposer({ threadId, initialOptions, ref }: {
+export function CreationComposer({ threadId, initialOptions, initialMode = 'image', ref }: {
+  initialMode?: CreationMode;
   threadId?: string;
   initialOptions?: ImageGenerationOptions;
   ref?: Ref<CreationComposerHandle>;
@@ -41,7 +43,7 @@ export function CreationComposer({ threadId, initialOptions, ref }: {
   const content = prompt.trim();
   const hasText = content.length > 0;
   const { query, mode, setMode, model, models, value, update, imageOptions } =
-    useCreationModels(Boolean(user), sessionVersion, initialOptions);
+    useCreationModels(Boolean(user), sessionVersion, initialMode, initialOptions);
   const preview = mode === 'video' || model?.available === false;
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
