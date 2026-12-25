@@ -88,7 +88,7 @@ export function AuthDialog({ open, onClose }: AuthDialogProps) {
               <img className='tecum-orbit-logo' src='/brand/tecum-logo.svg' alt='' />
             </div>
             <h2 className='auth-title' id={titleId}>
-              欢迎登录 Tecum
+              欢迎登录
             </h2>
             <PhoneLoginForm onSuccess={onClose} />
           </div>
