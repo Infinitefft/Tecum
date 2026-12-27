@@ -3,6 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
+import { CopyTextButton } from '@/features/chat/components/CopyTextButton';
 import { CreationComposer } from '@/features/creation/components/CreationComposer';
 import { CreationMessageContent } from '@/features/creation/components/CreationMessageContent';
 import { synchronizeThread } from '@/service/im';
@@ -98,7 +99,12 @@ export function CreationDetail() {
           const error = message.error ?? run?.error ?? result?.error;
           return (
             <article className='creation-round' key={message.id}>
-              <p className='creation-prompt'>{message.content}</p>
+              <div className='creation-prompt'>
+                <p>{message.content}</p>
+                <div className='creation-prompt-actions'>
+                  <CopyTextButton text={message.content} label='复制提示词' />
+                </div>
+              </div>
               {options && <div className='creation-round-options'>{options.aspectRatio === 'auto' ? '智能比例' : options.aspectRatio} · {options.resolution} · {options.watermark === false ? '无水印' : '有水印'}</div>}
               <CreationMessageContent content={result?.content ?? ''} threadId={threadId} isGenerating={generating && !failed && !cancelled} />
               {failed && <p role='alert'>{error?.message || '本次生成失败'}</p>}

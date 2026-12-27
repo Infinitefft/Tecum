@@ -13,9 +13,10 @@ describe('creation image loading', () => {
   });
 
   it('hands loading over to the image without adding a second generating skeleton', () => {
-    const content = '<img>/api/chat/thread/images/11111111-1111-4111-8111-111111111111</img>';
+    const content = '已生成图片<img>/api/chat/thread/images/11111111-1111-4111-8111-111111111111</img>';
     const html = renderToStaticMarkup(<CreationMessageContent content={content} threadId='thread' isGenerating />);
     expect(html.match(/aria-label="正在加载图片"/g)).toHaveLength(1);
+    expect(html).not.toContain('已生成图片');
   });
 
   it('does not leave a generating placeholder on a terminal response without images', () => {

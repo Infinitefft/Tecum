@@ -13,6 +13,7 @@ import creationEntryIcon from '@/assets/icons/creation-entry.svg';
 import { AppearanceMenu } from '@/components/AppearanceMenu';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { AuthDialog } from '@/components/AuthDialog/AuthDialog';
+import { Glass } from '@/components/LiquidGlass/LiquidGlass';
 import { ChatHistoryList } from '@/features/chat/components/ChatHistoryList';
 import { useAuthStore } from '@/store/auth-store';
 import type { AuthUser } from '@/types/auth';
@@ -147,11 +148,13 @@ export function WorkspaceLayout() {
         </div>
 
         <footer className='sidebar-footer'>
-          <AccountControl
-            user={user}
-            bootstrapStatus={bootstrapStatus}
-            onRequestAuth={requestAuth}
-          />
+          <Glass variant='clear' className='sidebar-account-glass'>
+            <AccountControl
+              user={user}
+              bootstrapStatus={bootstrapStatus}
+              onRequestAuth={requestAuth}
+            />
+          </Glass>
         </footer>
       </aside>
 
@@ -295,7 +298,7 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className='account-menu'
+          className='account-menu liquid-glass-surface'
           side='top'
           align='start'
           sideOffset={8}

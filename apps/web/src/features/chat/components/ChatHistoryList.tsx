@@ -63,13 +63,9 @@ function ThreadLinkLabel({
   return (
     <>
       <AppTooltip side='right' label={getThreadLinkTitle({ title, isGenerating, isWaitingForAnswer, hasUnread })}>
-        <span>{title}</span>
+        <span className='conversation-title' aria-busy={isGenerating}>{title}</span>
       </AppTooltip>
-      {isGenerating ? (
-        <span className='conversation-status' role='status' aria-label='正在生成'>
-          <i className='conversation-spinner' aria-hidden='true' />
-        </span>
-      ) : isWaitingForAnswer || hasUnread ? (
+      {!isGenerating && (isWaitingForAnswer || hasUnread) ? (
         <span className='conversation-status' role='status' aria-label={isWaitingForAnswer ? '待回答' : '有新消息'}>
           <i className='conversation-unread-dot' aria-hidden='true' />
         </span>
@@ -219,7 +215,7 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
       data-generating={isGenerating || undefined}
       data-waiting-user={isWaitingForAnswer || undefined}
       data-unread={hasUnread || undefined}
-      data-status-indicator={isGenerating || isWaitingForAnswer || hasUnread || undefined}
+      data-status-indicator={(!isGenerating && (isWaitingForAnswer || hasUnread)) || undefined}
     >
       <NavLink
         className={({ isActive }) => `conversation-link ${isActive ? 'is-active' : ''}`}
@@ -458,7 +454,7 @@ function HistoryGroup({ onNavigate }: ChatHistoryListProps) {
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </h2>
-      <div id={contentId} hidden={!isOpen}>
+      <div className='history-group-content' id={contentId} hidden={!isOpen}>
         {visibleThreads.length > 0 ? (
           <nav className='history-group-items' aria-label={`最近会话（${label}）`}>
             {visibleThreads.map((thread) => <ThreadHistoryItem key={thread.id} threadId={thread.id} onNavigate={onNavigate} />)}

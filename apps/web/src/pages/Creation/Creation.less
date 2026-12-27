@@ -326,9 +326,86 @@
 .creation-round {
   margin-bottom: 36px;
   p { margin: 10px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; }
-  .creation-prompt { margin: 0; color: var(--ink); font-size: 15px; }
 }
-.creation-round-options { margin-top: 6px; color: var(--muted); font-size: 12px; }
+.creation-prompt {
+  width: fit-content;
+  max-width: min(610px, 90%);
+  margin: 0 0 6px auto;
+  color: var(--ink);
+  font: 400 16px/26px var(--font-display);
+
+  p {
+    margin: 0;
+    padding: 12px 18px;
+    border-radius: 18px;
+    background: var(--user-message-bg);
+    line-height: 26px;
+  }
+
+  &:hover .creation-prompt-actions,
+  &:focus-within .creation-prompt-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.creation-prompt-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 6px;
+  @media (hover: hover) {
+    opacity: 0;
+    pointer-events: none;
+  }
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .chat-user-copy {
+    width: 28px;
+    height: 28px;
+    border-radius: 10px;
+    &:hover { background: var(--hover); }
+  }
+  .chat-user-copy img { filter: var(--mono-icon); }
+}
+.creation-round-options { color: var(--muted); font: 400 14px/22px var(--font-sans); }
+.creation-history-image {
+  position: relative;
+  width: fit-content;
+  margin-top: 12px;
+  .creation-image { margin: 0; cursor: zoom-in; }
+  .creation-image > img { max-height: min(420px, 60dvh); border-radius: 18px; }
+  &:hover .creation-history-action, &:focus-within .creation-history-action {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.creation-history-action {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(10px);
+  transition: opacity 150ms ease;
+  &:hover { background: var(--surface); }
+  @media (hover: hover) { opacity: 0; pointer-events: none; }
+}
+a.creation-history-action { right: 56px; }
 .creation-image { display: block; width: auto; max-width: 100%; margin-top: 12px; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .creation-image > img { display: block; width: auto; height: auto; max-width: min(420px, 100cqw); max-height: 300px; border-radius: 20px; }
 .creation-image-placeholder { margin-top: 12px; padding: 48px 16px; border-radius: 12px; background: var(--surface-subtle); color: var(--muted); }
