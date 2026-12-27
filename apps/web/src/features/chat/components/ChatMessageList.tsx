@@ -1,5 +1,6 @@
 import { Fragment, memo } from 'react';
 
+import { ChatDetailSkeleton } from '@/components/Skelecton/ConversationSkeleton';
 import { isRunActive } from '@/features/chat/model/chatSelectors';
 import { UIBlockView } from '@/features/generative-ui/UIBlockView';
 import type { MessageState, RunState, ThreadId } from '@/service/im/types';
@@ -96,7 +97,11 @@ const AssistantMessage = memo(function AssistantMessageView({ message }: Message
 export function ChatMessageList({ threadId }: { threadId: ThreadId }) {
   const messages = useIMStore((state) => state.detailsByThread[threadId]?.messages ?? EMPTY_MESSAGES);
   const runs = useIMStore((state) => state.detailsByThread[threadId]?.runs ?? EMPTY_RUNS);
-  if (!messages.length) return <div className='chat-message-empty'><span>等待第一条消息</span><p>新对话的首条消息会在这里自动出现。</p></div>;
+  const status = useIMStore((state) => state.detailLoadStateByThread[threadId]?.status);
+  if (!messages.length) {
+    if (status === 'ready' || status === 'error') return null;
+    return <div className='chat-message-list'><ChatDetailSkeleton /></div>;
+  }
   const outputIds = new Set(messages.filter((message) => message.role === 'assistant').map((message) => message.id));
   return <div className='chat-message-list' role='log' aria-label='会话消息'>
     {messages.map((message, index) => {

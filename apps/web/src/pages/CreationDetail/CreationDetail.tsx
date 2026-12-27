@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
-import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
+import { CreationDetailSkeleton } from '@/components/Skelecton/ConversationSkeleton';
 import { CopyTextButton } from '@/components/CopyTextButton/CopyTextButton';
 import { CreationComposer } from '@/features/creation/components/CreationComposer';
 import { CreationMessageContent } from '@/features/creation/components/CreationMessageContent';
@@ -87,7 +87,7 @@ export function CreationDetail() {
           <div role='alert'><p>{loadState.message}</p>
             <button type='button' onClick={() => { void synchronizeThread(threadId); }}>重试加载</button>
           </div>
-        ) : loadState?.status !== 'ready' ? <ImageSkeleton className='creation-image-loading' /> : messages.filter((message) => message.role === 'user').map((message) => {
+        ) : loadState?.status !== 'ready' && !messages.length ? <CreationDetailSkeleton /> : messages.filter((message) => message.role === 'user').map((message) => {
           // 按 Run 的消息身份配对，不依赖两条消息在数组中恰好相邻。
           const run = runs.find((item) => item.inputMessageId === message.id);
           const result = run && messages.find((item) => item.id === run.outputMessageId);

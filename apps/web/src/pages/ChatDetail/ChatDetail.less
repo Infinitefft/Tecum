@@ -183,8 +183,7 @@
   -webkit-appearance: none !important;
 }
 
-.chat-message-list,
-.chat-message-empty {
+.chat-message-list {
   // 以滚动区域外层计算，避免滚动条占宽导致与输入框错位。
   width: min(var(--chat-content-width), calc(100cqw - 88px));
   margin: 0 0 0 max(44px, calc((100cqw - var(--chat-content-width)) / 2));
@@ -1181,27 +1180,6 @@ button.chat-tool-heading {
   border-radius: 999px;
 }
 
-.chat-message-empty {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  min-height: 55vh;
-  color: var(--quiet);
-  text-align: center;
-}
-
-.chat-message-empty span {
-  color: var(--muted);
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.chat-message-empty p {
-  margin: 7px 0 0;
-  font-size: 12px;
-}
-
 @keyframes chat-thinking-shimmer {
   0%,
   26%,
@@ -1242,8 +1220,7 @@ button.chat-tool-heading {
     width: min(calc(100% - 24px), 760px);
   }
 
-  .chat-message-list,
-  .chat-message-empty {
+  .chat-message-list {
     width: min(calc(100cqw - 64px), var(--chat-content-width));
     margin-left: max(32px, calc((100cqw - var(--chat-content-width)) / 2));
   }

@@ -70,6 +70,16 @@ beforeEach(() => {
 });
 
 describe('chat content without Agent process presentation', () => {
+  it('shows placeholders only while waiting for the first snapshot', () => {
+    expect(render()).toContain('正在加载聊天记录');
+    useIMStore.getState().setThreadDetailLoadState('thread', { status: 'loading' });
+    expect(render()).toContain('正在加载聊天记录');
+    useIMStore.getState().setThreadDetailLoadState('thread', { status: 'ready' });
+    expect(render()).toBe('');
+    useIMStore.getState().setThreadDetailLoadState('thread', { status: 'error', message: '失败' });
+    expect(render()).toBe('');
+  });
+
   it('shows the outgoing message without a sending label', () => {
     useIMStore.getState().applySnapshot({
       thread: { id: 'thread', title: 'test', createdAt: 1, updatedAt: 1 },
