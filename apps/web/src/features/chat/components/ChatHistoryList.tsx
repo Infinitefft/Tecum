@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, Layers, Settings2 } from 'lucide-react';
 import { useId, useRef, useState, type KeyboardEvent } from 'react';
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
@@ -246,12 +247,15 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content
+          <AppDropdownMenuContent
             className='conversation-menu-content'
             side='bottom'
             align='start'
             sideOffset={5}
             alignOffset={0}
+            onCloseAutoFocus={(event) => {
+              if (isRenameDialogOpen || isDeleteDialogOpen) event.preventDefault();
+            }}
           >
             <DropdownMenu.Item className='conversation-menu-item' onSelect={openRenameDialog}>
               <img
@@ -269,7 +273,7 @@ function ThreadHistoryItem({ threadId, onNavigate }: ThreadHistoryItemProps) {
               <span className='conversation-menu-icon' aria-hidden='true' />
               <span>删除会话</span>
             </DropdownMenu.Item>
-          </DropdownMenu.Content>
+          </AppDropdownMenuContent>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
 
@@ -401,7 +405,6 @@ function HistoryGroup({ onNavigate }: ChatHistoryListProps) {
   const awaitingRequest = useAuthStore((state) => state.bootstrapStatus === 'pending' || Boolean(state.user));
   const loading = loadState.status === 'loading' || (loadState.status === 'idle' && awaitingRequest);
   const contentId = useId();
-  const dismissedByPointer = useRef(false);
   const [isOpen, setIsOpen] = useState(true);
   const [filter, setFilter] = useState<keyof typeof historyFilters>('all');
   const { label } = historyFilters[filter];
@@ -422,17 +425,12 @@ function HistoryGroup({ onNavigate }: ChatHistoryListProps) {
             </button>
           </DropdownMenu.Trigger>
           <DropdownMenu.Portal>
-            <DropdownMenu.Content
+            <AppDropdownMenuContent
               className='history-filter-menu liquid-glass-surface'
               side='bottom'
               align='start'
               sideOffset={8}
               collisionPadding={12}
-              onPointerDownOutside={() => { dismissedByPointer.current = true; }}
-              onCloseAutoFocus={(event) => {
-                if (dismissedByPointer.current) event.preventDefault();
-                dismissedByPointer.current = false;
-              }}
             >
               <DropdownMenu.RadioGroup className='history-filter-options' aria-label='会话类型' value={filter}
                 onValueChange={(value) => {
@@ -443,14 +441,13 @@ function HistoryGroup({ onNavigate }: ChatHistoryListProps) {
                     className='history-filter-option'
                     key={value}
                     value={value}
-                    onClick={(event) => { dismissedByPointer.current = event.detail > 0; }}
                   >
                     {option.icon}
                     {option.label}
                   </DropdownMenu.RadioItem>
                 ))}
               </DropdownMenu.RadioGroup>
-            </DropdownMenu.Content>
+            </AppDropdownMenuContent>
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </h2>

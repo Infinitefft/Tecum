@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, Gauge, LoaderCircle, Minimize2, MoreHorizontal, Undo2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import polishIcon from '@/assets/icons/prompt-polish.svg';
 import type { PromptPolishButton } from './PromptPolishButton';
 import './MobileComposerTools.less';
@@ -19,7 +20,7 @@ export function MobileComposerTools({ polish, context, compression }: {
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className='chat-mobile-composer-menu' side='top' align='start' sideOffset={10} collisionPadding={12}>
+          <AppDropdownMenuContent className='chat-mobile-composer-menu' side='top' align='start' sideOffset={10} collisionPadding={12}>
             <DropdownMenu.Item disabled={polish.disabled || polish.busy} onSelect={polish.onClick}>
               <img src={polishIcon} width={22} height={22} alt='' />
               {polish.busy ? '正在润色' : '润色提示词'}
@@ -33,7 +34,7 @@ export function MobileComposerTools({ polish, context, compression }: {
             {context && <DropdownMenu.Item disabled={context.disabled} onSelect={context.onClick}><Gauge size={20} />查看上下文</DropdownMenu.Item>}
             {compression && <DropdownMenu.Item disabled={compression.disabled} onSelect={compression.onClick}><Minimize2 size={20} />{compression.busy ? '正在压缩' : '压缩上下文'}</DropdownMenu.Item>}
             {polish.notice && <p className='chat-mobile-composer-notice' role='status'>{polish.notice}</p>}
-          </DropdownMenu.Content>
+          </AppDropdownMenuContent>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
     </div>

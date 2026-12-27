@@ -776,6 +776,14 @@
   animation: account-menu-in 150ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.account-menu.liquid-glass-surface {
+  --glass-fill: linear-gradient(155deg, #ffffffa6, #fafbfe73);
+}
+
+:root[data-theme='dark'] .account-menu.liquid-glass-surface {
+  --glass-fill: linear-gradient(155deg, #292929b3, #2424248c);
+}
+
 .account-menu-profile {
   display: grid;
   gap: 3px;

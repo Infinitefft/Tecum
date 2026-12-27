@@ -1,8 +1,9 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { fetchChatModels, type ChatModel, type ChatModelCatalog } from '@/api/im';
 import type { ModelId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
@@ -215,7 +216,6 @@ function createModelListViewState({
  */
 export default function ModelList({ value, onChange, disabled = false, side }: ModelListProps) {
   const [open, setOpen] = useState(false);
-  const dismissedByPointerRef = useRef(false);
   const isMobile = useMobileModelList();
   const menuSide = side ?? (isMobile ? 'top' : 'bottom');
 
@@ -270,27 +270,12 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
         </DropdownMenu.Trigger>
 
         <DropdownMenu.Portal>
-          <DropdownMenu.Content
+          <AppDropdownMenuContent
             className='model-list-panel'
             side={menuSide}
             align='end'
             sideOffset={6}
             avoidCollisions={false}
-            onPointerDownCapture={() => {
-              dismissedByPointerRef.current = true;
-            }}
-            onKeyDownCapture={() => {
-              dismissedByPointerRef.current = false;
-            }}
-            onPointerDownOutside={() => {
-              dismissedByPointerRef.current = true;
-            }}
-            onCloseAutoFocus={(event) => {
-              if (!dismissedByPointerRef.current) return;
-
-              event.preventDefault();
-              dismissedByPointerRef.current = false;
-            }}
           >
             <ModelMenuContent
               models={models}
@@ -300,7 +285,7 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
               onChange={onChange}
               onRetry={() => void modelQuery.refetch()}
             />
-          </DropdownMenu.Content>
+          </AppDropdownMenuContent>
         </DropdownMenu.Portal>
       </div>
     </DropdownMenu.Root>

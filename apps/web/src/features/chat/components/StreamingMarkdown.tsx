@@ -3,7 +3,7 @@ import { Fragment, memo, useState, type ReactNode } from 'react';
 
 import type { MarkdownBlockNode, MarkdownInlineNode } from '../markdown/ast';
 import { updateMarkdownRenderState } from '../markdown/renderState';
-import { CopyTextButton } from './CopyTextButton';
+import { CopyTextButton } from '@/components/CopyTextButton/CopyTextButton';
 
 const highlighter = createLowlight(common);
 

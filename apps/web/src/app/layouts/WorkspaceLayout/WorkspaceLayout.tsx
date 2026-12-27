@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronRight, LoaderCircle, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useRef, useState } from 'react';
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { NavLink, Outlet } from 'react-router-dom';
 
 import { logout } from '@/api/auth';
@@ -10,7 +11,7 @@ import { retryAuthInitialization } from '@/api/client';
 import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
-import { AppearanceMenu } from '@/components/AppearanceMenu';
+import { AppearanceMenu } from './AppearanceMenu';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { AuthDialog } from '@/components/AuthDialog/AuthDialog';
 import { Glass } from '@/components/LiquidGlass/LiquidGlass';
@@ -297,7 +298,7 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <AppDropdownMenuContent
           className='account-menu liquid-glass-surface'
           side='top'
           align='start'
@@ -321,7 +322,7 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
             <LogOut size={16} />
             <span>退出登录</span>
           </DropdownMenu.Item>
-        </DropdownMenu.Content>
+        </AppDropdownMenuContent>
       </DropdownMenu.Portal>
       <Dialog.Root
         open={confirmOpen}

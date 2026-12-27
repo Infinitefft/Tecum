@@ -3,6 +3,7 @@ import { EllipsisVertical, Trash2 } from 'lucide-react';
 import { AlertDialog, DropdownMenu } from 'radix-ui';
 import { useRef, useState } from 'react';
 
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { getApiError } from '@/api/errors';
 import { deleteKnowledgeBase } from '@/api/knowledge';
 
@@ -20,7 +21,6 @@ export function LibraryActions({
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const dismissedByPointerRef = useRef(false);
   const mutation = useMutation({
     mutationFn: () => deleteKnowledgeBase(baseId),
     retry: false,
@@ -43,18 +43,11 @@ export function LibraryActions({
           </button>
         </DropdownMenu.Trigger>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content
+          <AppDropdownMenuContent
             className='knowledge-library-menu'
             align='end'
             sideOffset={4}
-            onPointerDownOutside={() => {
-              dismissedByPointerRef.current = true;
-            }}
-            onCloseAutoFocus={(event) => {
-              // 点击外部关闭时不抢回焦点，避免操作按钮残留焦点高亮。
-              if (open || dismissedByPointerRef.current) event.preventDefault();
-              dismissedByPointerRef.current = false;
-            }}
+            onCloseAutoFocus={(event) => { if (open) event.preventDefault(); }}
           >
             <DropdownMenu.Item
               onSelect={() => {
@@ -65,7 +58,7 @@ export function LibraryActions({
               <Trash2 size={14} aria-hidden='true' />
               删除
             </DropdownMenu.Item>
-          </DropdownMenu.Content>
+          </AppDropdownMenuContent>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
       <AlertDialog.Root

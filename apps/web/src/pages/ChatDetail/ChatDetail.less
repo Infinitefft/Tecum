@@ -231,35 +231,6 @@
   }
 }
 
-.chat-user-copy {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  color: var(--ink);
-  background: transparent;
-  cursor: pointer;
-  img {
-    filter: var(--mono-icon);
-  }
-  &:hover {
-    border-color: var(--line);
-    background: var(--hover);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
-  }
-}
-
-.chat-copy-feedback {
-  color: var(--muted);
-  font-size: 11px;
-}
-
 .chat-code-block {
   margin: 16px 0;
   overflow: hidden;
@@ -1418,4 +1389,3 @@ button.chat-tool-heading {
   .hljs-keyword, .hljs-title, .hljs-built_in { color: var(--ink); font-weight: 600; }
   .hljs-string, .hljs-number { color: var(--muted); }
 }
-.chat-user-copy img { filter: var(--mono-icon); }

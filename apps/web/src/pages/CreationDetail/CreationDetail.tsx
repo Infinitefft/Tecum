@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router-dom';
 
 import { createChatDetailPath } from '@/app/routePaths';
 import { ImageSkeleton } from '@/components/Skelecton/ImageSkeleton';
-import { CopyTextButton } from '@/features/chat/components/CopyTextButton';
+import { CopyTextButton } from '@/components/CopyTextButton/CopyTextButton';
 import { CreationComposer } from '@/features/creation/components/CreationComposer';
 import { CreationMessageContent } from '@/features/creation/components/CreationMessageContent';
 import { synchronizeThread } from '@/service/im';

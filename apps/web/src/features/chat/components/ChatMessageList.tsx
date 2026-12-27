@@ -6,7 +6,7 @@ import type { MessageState, RunState, ThreadId } from '@/service/im/types';
 import { useIMStore } from '@/store/im-store';
 
 import { ThinkingIndicator } from './agent/ThinkingIndicator';
-import { CopyTextButton } from './CopyTextButton';
+import { CopyTextButton } from '@/components/CopyTextButton/CopyTextButton';
 import { StreamingMarkdown } from './StreamingMarkdown';
 
 const EMPTY_MESSAGES: MessageState[] = [];

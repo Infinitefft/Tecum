@@ -1,7 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, Monitor, Moon, Sun } from 'lucide-react';
-import { useRef } from 'react';
 
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { useThemeStore } from '@/store/theme-store';
 
@@ -12,7 +12,6 @@ const options = [
 ] as const;
 
 export function AppearanceMenu() {
-  const dismissedByPointerRef = useRef(false);
   const preference = useThemeStore((state) => state.preference);
   const setPreference = useThemeStore((state) => state.setPreference);
   const current = options.find(({ value }) => value === preference) ?? options[0];
@@ -31,27 +30,13 @@ export function AppearanceMenu() {
         </DropdownMenu.Trigger>
       </AppTooltip>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <AppDropdownMenuContent
           className='account-menu appearance-menu'
           aria-label='主题'
           side='bottom'
           align='center'
           collisionPadding={12}
           sideOffset={8}
-          onPointerDownCapture={() => {
-            dismissedByPointerRef.current = true;
-          }}
-          onPointerDownOutside={() => {
-            dismissedByPointerRef.current = true;
-          }}
-          onKeyDownCapture={() => {
-            dismissedByPointerRef.current = false;
-          }}
-          onCloseAutoFocus={(event) => {
-            // 仅键盘关闭时归还焦点，避免鼠标选择后按钮残留焦点框。
-            if (dismissedByPointerRef.current) event.preventDefault();
-            dismissedByPointerRef.current = false;
-          }}
         >
           <DropdownMenu.RadioGroup value={preference}>
             {options.map(({ value, label, Icon }) => (
@@ -69,7 +54,7 @@ export function AppearanceMenu() {
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
+        </AppDropdownMenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

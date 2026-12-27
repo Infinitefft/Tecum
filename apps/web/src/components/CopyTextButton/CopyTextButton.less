@@ -1,0 +1,28 @@
+.copy-text-button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  img {
+    filter: var(--mono-icon);
+  }
+  &:hover {
+    border-color: var(--line);
+    background: var(--hover);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+}
+
+.copy-text-feedback {
+  color: var(--muted);
+  font-size: 11px;
+}
