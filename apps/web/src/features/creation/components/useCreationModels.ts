@@ -10,11 +10,10 @@ function compatible(choices?: string[], current?: string, fallback?: string) {
   return choices?.find(item => item === current) ?? choices?.find(item => item === fallback) ?? choices?.[0];
 }
 
-export function useCreationModels(enabled: boolean, sessionVersion: number, initialMode: CreationMode, initial?: ImageGenerationOptions) {
+export function useCreationModels(initialMode: CreationMode, initial?: ImageGenerationOptions) {
   const query = useQuery({
-    queryKey: ['creation', 'models', sessionVersion],
+    queryKey: ['creation', 'models'],
     queryFn: ({ signal }) => listCreationModels(signal),
-    enabled,
     staleTime: 300_000,
     retry: 1,
   });

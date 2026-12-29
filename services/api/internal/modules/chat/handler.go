@@ -84,7 +84,7 @@ func (h *Handler) RegisterRoutes(
 	group.GET("", requireAccessToken, h.ListChats)
 	group.PATCH("/:id", requireAccessToken, h.UpdateChat)
 	group.DELETE("/:id", requireAccessToken, h.DeleteChat)
-	group.GET("/models", requireAccessToken, h.ListModels)
+	group.GET("/models", h.ListModels)
 	group.GET(
 		"/:id/snapshot",
 		requireAccessToken,
@@ -103,9 +103,6 @@ func (h *Handler) RegisterRoutes(
 
 // ListModels 返回当前服务端已经配置完成、可以用于文本对话的模型。
 func (h *Handler) ListModels(c *gin.Context) {
-	if _, ok := h.identity(c); !ok {
-		return
-	}
 	if h.models == nil {
 		response.JSON(c, http.StatusOK, gin.H{
 			"default_model_id": "",

@@ -177,6 +177,12 @@ export function Creation() {
   }, [expanded]);
   const [activeLink, setActiveLink] = useState<HTMLAnchorElement | null>(null);
   const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const userId = useAuthStore((state) => state.user?.id);
+  const [draft, setDraft] = useState({ userId, key: sessionVersion });
+  // 游客登录时沿用草稿，退出或切换账号时重建输入框。
+  if (draft.userId !== userId) {
+    setDraft({ userId, key: draft.userId ? sessionVersion : draft.key });
+  }
 
   return (
     <section ref={page} className='creation-page' data-view={isWorks ? 'works' : 'create'} aria-label='创作工作区'>
@@ -210,7 +216,7 @@ export function Creation() {
               <h1>今天，想把什么变成画面？</h1>
             </div>
 
-            <CreationComposer key={`${sessionVersion}-${initialMode}`} ref={composer} initialMode={initialMode} />
+            <CreationComposer key={`${draft.key}-${initialMode}`} ref={composer} initialMode={initialMode} />
           </div>
           <Recommendations expanded={expanded} onToggle={toggleGallery} onUse={(text) => {
             if (expanded) toggleGallery();

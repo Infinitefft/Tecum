@@ -1,5 +1,5 @@
 /** IM 领域的 HTTP 数据访问接口。 */
-import { apiClient } from '@/api/client';
+import { apiClient, publicApiClient } from '@/api/client';
 import type {
   ModelId,
   ThreadId,
@@ -90,7 +90,7 @@ function mapChatModelResponse(model: ChatModelResponse): ChatModel {
 
 /** 获取服务端当前可用的模型目录。 */
 export async function fetchChatModels(): Promise<ChatModelCatalog> {
-  const response = await apiClient.get<ApiResponse<ChatModelCatalogResponse>>('/chat/models');
+  const response = await publicApiClient.get<ApiResponse<ChatModelCatalogResponse>>('/chat/models');
   const catalog = response.data.data;
 
   return {

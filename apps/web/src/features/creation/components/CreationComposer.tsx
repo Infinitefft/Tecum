@@ -43,7 +43,7 @@ export function CreationComposer({ threadId, initialOptions, initialMode = 'imag
   const content = prompt.trim();
   const hasText = content.length > 0;
   const { query, mode, setMode, model, models, value, update, imageOptions } =
-    useCreationModels(Boolean(user), sessionVersion, initialMode, initialOptions);
+    useCreationModels(initialMode, initialOptions);
   const preview = mode === 'video' || model?.available === false;
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
@@ -68,12 +68,12 @@ export function CreationComposer({ threadId, initialOptions, initialMode = 'imag
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!hasText || locked.current || !isCurrent()) return;
+    if (!hasText || !imageOptions || locked.current || !isCurrent()) return;
     if (!user) {
       requestAuth();
       return;
     }
-    if (!imageOptions || !connected || !ready || busy) return;
+    if (!connected || !ready || busy) return;
     locked.current = true;
     setSending(true);
     setError(null);
@@ -115,7 +115,7 @@ export function CreationComposer({ threadId, initialOptions, initialMode = 'imag
     }
   }
 
-  const canSubmit = hasText && !sending && !preview && (!user || (imageOptions && connected && ready && !busy));
+  const canSubmit = hasText && !sending && !!imageOptions && (!user || (connected && ready && !busy));
   return (
     <form ref={containerRef} className='creation-composer' onSubmit={(event) => { void submit(event); }}>
       <ComposerDecoration hasText={hasText} playIntro={!threadId} containerRef={containerRef} />
@@ -143,9 +143,9 @@ export function CreationComposer({ threadId, initialOptions, initialMode = 'imag
             </div>}
             {preview && <small className='creation-preview'>仅预览 · 暂未开放生成</small>}
           </> : <button type='button' className='creation-parameter-trigger'
-            disabled={!!user && query.isPending}
-            onClick={() => user ? void query.refetch() : requestAuth()}>
-            {!user ? '登录后选择模型' : query.isError ? '加载失败，点击重试' : query.isPending ? '加载中…' : '暂无模型，点击刷新'}
+            disabled={query.isPending}
+            onClick={() => void query.refetch()}>
+            {query.isError ? '加载失败，点击重试' : query.isPending ? '加载中…' : '暂无模型，点击刷新'}
           </button>}
         </div>
         <button title={preview ? '该模型仅供预览，暂未开放生成' : undefined} className='creation-send' type='submit' disabled={!canSubmit} aria-label='发送创作描述'>

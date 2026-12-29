@@ -7,7 +7,6 @@ import { useEffect, useState } from 'react';
 import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { fetchChatModels, type ChatModel, type ChatModelCatalog } from '@/api/im';
 import type { ModelId } from '@/service/im/types';
-import { useAuthStore } from '@/store/auth-store';
 
 import './ModelList.less';
 
@@ -91,12 +90,10 @@ function resolveSelectedModel(
 }
 
 function getTriggerLabel(
-  isAuthenticated: boolean,
   selectedModel: ChatModel | null,
   isLoading: boolean,
   isError: boolean,
 ) {
-  if (!isAuthenticated) return '登录后选择模型';
   if (selectedModel) return selectedModel.modelName;
   if (isLoading) return '正在加载模型';
   if (isError) return '模型加载失败';
@@ -180,15 +177,13 @@ function getModelErrorMessage(isError: boolean, error: Error | null) {
 function createModelListViewState({
   catalog,
   value,
-  isAuthenticated,
-  isPending,
+  isPending: isLoading,
   isError,
   error,
   disabled,
 }: {
   catalog: ChatModelCatalog | undefined;
   value: ModelId | null;
-  isAuthenticated: boolean;
   isPending: boolean;
   isError: boolean;
   error: Error | null;
@@ -197,15 +192,14 @@ function createModelListViewState({
   const models = catalog?.models ?? EMPTY_MODELS;
   const defaultModelId = catalog?.defaultModelId ?? null;
   const selectedModel = resolveSelectedModel(models, value, defaultModelId);
-  const isLoading = isAuthenticated && isPending;
 
   return {
     models,
     selectedModel,
     selectedModelId: selectedModel?.id ?? null,
     isLoading,
-    isDisabled: disabled || !isAuthenticated,
-    triggerLabel: getTriggerLabel(isAuthenticated, selectedModel, isLoading, isError),
+    isDisabled: disabled,
+    triggerLabel: getTriggerLabel(selectedModel, isLoading, isError),
     errorMessage: getModelErrorMessage(isError, error),
   };
 }
@@ -220,11 +214,9 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
   const isMobile = useMobileModelList();
   const menuSide = side ?? (isMobile ? 'top' : 'bottom');
 
-  const isAuthenticated = useAuthStore((state) => state.user !== null);
   const modelQuery = useQuery({
     queryKey: ['chat', 'models'],
     queryFn: () => fetchChatModels(),
-    enabled: isAuthenticated,
     /** 模型目录很少变化，路由切换时直接复用缓存。 */
     staleTime: 5 * 60 * 1_000,
     retry: 1,
@@ -241,7 +233,6 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
   } = createModelListViewState({
     catalog: modelQuery.data,
     value,
-    isAuthenticated,
     isPending: modelQuery.isPending,
     isError: modelQuery.isError,
     error: modelQuery.error,

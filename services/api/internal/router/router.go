@@ -157,7 +157,7 @@ func New(
 
 	api := engine.Group("/api")
 	templates.RegisterRoutes(api, db, fileStore)
-	api.GET("/creation/models", authHandler.RequireAccessToken(), func(c *gin.Context) {
+	api.GET("/creation/models", func(c *gin.Context) {
 		response.JSON(c, http.StatusOK, runner.CreationModels())
 	})
 	chat.RegisterHistoryRoute(engine, runManager, chatRepository)

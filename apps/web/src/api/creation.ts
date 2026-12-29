@@ -21,7 +21,7 @@ export type CreationModel = {
 type CreationCatalog = Record<CreationMode, { defaultModelId: string; models: CreationModel[] | null }>;
 
 export async function listCreationModels(signal: AbortSignal) {
-  const response = await apiClient.get<ApiResponse<CreationCatalog>>('/creation/models', { signal });
+  const response = await publicApiClient.get<ApiResponse<CreationCatalog>>('/creation/models', { signal });
   return response.data.data;
 }
 

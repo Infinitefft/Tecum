@@ -16,6 +16,7 @@ export function usePromptPolish(scope: string, prompt: string, setPrompt: (value
   const [notice, setNotice] = useState<string | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const viewRef = useRef<object | null>(null);
+  const hasGuestDraft = useRef(false);
 
   useLayoutEffect(() => {
     const view = {};
@@ -23,8 +24,11 @@ export function usePromptPolish(scope: string, prompt: string, setPrompt: (value
     setRevision(null);
     setIsPolishing(false);
     setNotice(null);
-    setPrompt('');
-    if (key) {
+    // 新会话中游客刚输入的内容优先于账号上次保存的润色记录。
+    const keepDraft = scope === 'new' && hasGuestDraft.current;
+    if (userId) hasGuestDraft.current = false;
+    if (!keepDraft) setPrompt('');
+    if (key && !keepDraft) {
       try {
         const raw = localStorage.getItem(key);
         const saved: unknown = raw ? JSON.parse(raw) : null;
@@ -44,7 +48,7 @@ export function usePromptPolish(scope: string, prompt: string, setPrompt: (value
       requestRef.current?.abort();
       requestRef.current = null;
     };
-  }, [key, sessionVersion, setPrompt]);
+  }, [key, scope, sessionVersion, setPrompt, userId]);
 
   function save(next: Revision | null) {
     setRevision(next);
@@ -64,6 +68,7 @@ export function usePromptPolish(scope: string, prompt: string, setPrompt: (value
 
   function edit(value: string) {
     if (requestRef.current) return;
+    hasGuestDraft.current = !userId && !!value.trim();
     setPrompt(value);
     setNotice(null);
     if (revision) save(null);
