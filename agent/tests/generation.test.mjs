@@ -19,7 +19,7 @@ test('千问默认预算可容纳较长的系统提示词及工具定义', async
   await runtime.close();
 });
 
-test('千问聊天请求使用百炼兼容接口及对应的模型 ID', async t => {
+test('千问和智谱使用百炼兼容接口，智谱不传千问的思考参数', async t => {
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, init) => {
     calls.push([String(url), JSON.parse(init.body)]);
@@ -32,17 +32,20 @@ test('千问聊天请求使用百炼兼容接口及对应的模型 ID', async t 
     const [url, body] = calls.at(-1);
     assert.equal(url, 'https://example.test/v1/chat/completions');
     assert.equal(body.model, id);
+    if (id === 'glm-5.4') assert.equal('enable_thinking' in body, false);
   }
 });
 
-test('只展示的模型不参与客户端创建，目录不返回密钥', async t => {
+test('智谱作为可用聊天模型返回，目录不返回密钥', async t => {
   const app = createApp(settings, { defaultModelId: settings.defaultModelId, models: settings.models.map(toPublicModel) });
   t.after(() => app.close());
   const response = await app.inject({ method: 'GET', url: '/models' });
   assert.doesNotMatch(response.body, /private-test-key|example.test/);
   const { models, creation } = response.json();
-  assert.equal(settings.models.length, 3);
-  assert.equal(models.find(m => m.id === 'glm-5.4').available, false);
+  assert.equal(settings.models.length, 4);
+  const glm = models.find(m => m.id === 'glm-5.4');
+  assert.equal(glm.available, true);
+  assert.equal(glm.provider, 'zhipu');
   assert.equal(creation.image.defaultModelId, 'alibaba-image');
   assert.deepEqual(creation.image.models.map(m => m.available), [false, true]);
   assert.equal(creation.video.models[0].available, false);

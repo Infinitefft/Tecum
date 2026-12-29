@@ -15,7 +15,6 @@ export interface Settings {
   port: number;
   defaultModelId: string;
   models: ModelConfig[];
-  glmPreviewName?: string;
   bochaApiKey: string;
   systemPrompt: string;
   modelTimeoutMs: number;
@@ -108,6 +107,16 @@ const MODEL_DEFINITIONS = [
     baseUrl: 'https://api.minimaxi.com/v1',
     iconUrl: '/model-icons/minimax.svg',
   },
+  {
+    id: 'glm-5.4',
+    provider: 'zhipu',
+    providerName: '智谱',
+    modelPrefix: 'GLM_5_4',
+    providerPrefix: 'ALIBABA',
+    modelName: 'GLM-5.4',
+    baseUrl: alibabaBaseUrl,
+    iconUrl: '/model-icons/zhipu.svg',
+  },
 ];
 
 /** 从 agent/.env 加载配置，与命令从哪个目录启动无关。 */
@@ -146,7 +155,6 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
 
   return {
     generation,
-    glmPreviewName: value(environ, 'GLM_5_4_MODEL') ? value(environ, 'GLM_5_4_NAME', 'GLM-5.4') : '',
     // 这里只读取配置，创建入库组件时才校验和连接，避免影响普通聊天。
     rag: {
       rerank: {
@@ -328,6 +336,7 @@ const defaultContextWindows: Record<string, number> = {
   QWEN_3_8_FLASH: 1000000,
   QWEN_4_MAX: 1000000,
   QWEN_4_35B_A3B: 1000000,
+  GLM_5_4: 1000000,
 };
 
 function readContextBudget(environ: NodeJS.ProcessEnv, prefix = 'MODEL') {

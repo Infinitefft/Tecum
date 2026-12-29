@@ -50,13 +50,7 @@ export function createApp(settings: Settings, runtime: AgentRuntime): FastifyIns
 
   app.get('/models', async () => ({
     default_model_id: runtime.defaultModelId,
-    models: [
-      ...runtime.models.map((model) => ({ ...model, available: true })),
-      ...(settings.glmPreviewName ? [{
-        id: 'glm-5.4', modelName: settings.glmPreviewName, provider: 'zhipu', providerName: '智谱',
-        icon_url: '/model-icons/zhipu.svg', available: false,
-      }] : []),
-    ],
+    models: runtime.models.map((model) => ({ ...model, available: true })),
     creation: creationCatalog(settings.generation),
   }));
 

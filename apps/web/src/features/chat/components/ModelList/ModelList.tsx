@@ -1,6 +1,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react';
+import { ScrollArea } from 'radix-ui';
 import { useEffect, useState } from 'react';
 
 import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
@@ -275,16 +276,23 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
             side={menuSide}
             align='end'
             sideOffset={6}
-            avoidCollisions={false}
+            collisionPadding={12}
           >
-            <ModelMenuContent
-              models={models}
-              selectedModelId={selectedModelId}
-              isLoading={isLoading}
-              errorMessage={errorMessage}
-              onChange={onChange}
-              onRetry={() => void modelQuery.refetch()}
-            />
+            <ScrollArea.Root type='hover' scrollHideDelay={400}>
+              <ScrollArea.Viewport className='model-list-viewport'>
+                <ModelMenuContent
+                  models={models}
+                  selectedModelId={selectedModelId}
+                  isLoading={isLoading}
+                  errorMessage={errorMessage}
+                  onChange={onChange}
+                  onRetry={() => void modelQuery.refetch()}
+                />
+              </ScrollArea.Viewport>
+              <ScrollArea.Scrollbar orientation='vertical' className='model-list-scrollbar'>
+                <ScrollArea.Thumb className='model-list-thumb' />
+              </ScrollArea.Scrollbar>
+            </ScrollArea.Root>
           </AppDropdownMenuContent>
         </DropdownMenu.Portal>
       </div>
