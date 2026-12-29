@@ -43,7 +43,7 @@ test('内置模型优先于通用模型，并保持目录顺序及默认模型�
     'doubao-seed-2-1-pro',
     'deepseek-v4-pro',
   ]);
-  assert.equal(settings.defaultModelId, 'deepseek-v4-pro');
+  assert.equal(settings.defaultModelId, 'doubao-seed-2-1-pro');
   assert.equal(settings.models[0].baseUrl, 'https://ark.cn-beijing.volces.com/api/v3');
 });
 
@@ -53,7 +53,6 @@ test('环境变量会去除空白，空字符串仍使用默认值', () => {
     MODEL_API_KEY: ' test-key ',
     AGENT_HOST: '   ',
     AGENT_PORT: ' 9000 ',
-    DEFAULT_MODEL_ID: '  ',
     BOCHA_API_KEY: ' search-test-key ',
   });
 
@@ -65,14 +64,21 @@ test('环境变量会去除空白，空字符串仍使用默认值', () => {
   assert.equal(settings.bochaApiKey, 'search-test-key');
 });
 
-test('缺失 Key、未配置的默认模型和非法端口保持原有错误', () => {
+test('优先使用 Qwen4-35B-A3B，忽略服务器旧默认值', () => {
+  const settings = loadSettings({
+    ALIBABA_API_KEY: 'test-key',
+    QWEN_3_8_FLASH_MODEL: 'qwen3.8-flash',
+    QWEN_4_35B_A3B_MODEL: 'qwen4-35b-a3b',
+    DEFAULT_MODEL_ID: 'qwen3.8-flash',
+  });
+  assert.equal(settings.defaultModelId, 'qwen4-35b-a3b');
+});
+
+test('缺失 Key 和非法端口保持原有错误', () => {
   assert.throws(() => loadSettings({ MODEL_NAME: 'test-model' }),
     /MODEL_NAME and MODEL_API_KEY must be configured together/);
   assert.throws(() => loadSettings({ DEEPSEEK_V4_PRO_MODEL: 'test-deepseek' }),
     /deepseek-v4-pro API key is required/);
-  assert.throws(() => loadSettings({ ...genericEnviron, DEFAULT_MODEL_ID: 'missing' }),
-    /DEFAULT_MODEL_ID "missing" is not configured/);
-
   for (const port of ['0', '65536', '1.5', 'invalid']) {
     assert.throws(() => loadSettings({ ...genericEnviron, AGENT_PORT: port }),
       /AGENT_PORT must be an integer between 1 and 65535/);

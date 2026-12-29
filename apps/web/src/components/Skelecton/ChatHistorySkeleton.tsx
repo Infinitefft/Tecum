@@ -3,7 +3,7 @@ import 'react-loading-skeleton/dist/skeleton.css';
 
 import styles from './ChatHistorySkeleton.module.css';
 
-const rowWidths = ['84%', '68%', '91%', '74%', '82%', '62%', '88%', '76%'];
+const rowWidths = ['84%', '68%', '91%', '74%', '82%', '62%', '88%', '76%', '65%', '86%', '72%', '80%'];
 
 export function ChatHistorySkeleton() {
   return (

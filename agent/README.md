@@ -135,15 +135,14 @@ pnpm install
 `.env` 应保持 Git 忽略状态；提交前可用 `git check-ignore .env` 检查。
 
 已知模型只有配置了对应 `*_MODEL` 才会启用，并需要对应厂商的 API Key；
-`DEFAULT_MODEL_ID` 必须指向已启用模型。不启用已知模型时，可以用
+默认使用 Qwen4-35B-A3B，未启用时使用目录中第一个已启用模型。旧环境变量 `DEFAULT_MODEL_ID` 已忽略。不启用已知模型时，可以用
 `MODEL_NAME`、`MODEL_API_KEY` 和可选的 `MODEL_BASE_URL` 配置通用模型。
 配置读取位置固定为 `agent/.env`，不依赖启动命令所在目录。
 
-本地默认聊天模型为 DeepSeek-Flash，API 模型名使用官方的 `deepseek-flash`。新增配置如下，沿用已有的 `DEEPSEEK_API_KEY` 和可选的 `DEEPSEEK_BASE_URL`，Pro 仍可独立启用：
+如需启用 DeepSeek-Flash，API 模型名使用官方的 `deepseek-flash`。新增配置如下，沿用已有的 `DEEPSEEK_API_KEY` 和可选的 `DEEPSEEK_BASE_URL`，Pro 仍可独立启用：
 
 ```dotenv
 DEEPSEEK_FLASH_MODEL=deepseek-flash
-DEFAULT_MODEL_ID=deepseek-flash
 DEEPSEEK_FLASH_CONTEXT_WINDOW=258000
 DEEPSEEK_FLASH_AUTO_COMPACT_TOKEN_LIMIT=100000
 ```

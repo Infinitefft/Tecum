@@ -761,8 +761,11 @@
   }
 }
 
-.account-loading-icon {
-  animation: account-icon-spin 900ms linear infinite;
+.workspace-account-skeleton {
+  pointer-events: none;
+  line-height: 0;
+
+  .account-copy { gap: 8px; }
 }
 
 .account-menu {
@@ -905,12 +908,6 @@
       color: var(--on-danger);
       &:hover:not(:disabled) { background: var(--danger-hover); }
     }
-  }
-}
-
-@keyframes account-icon-spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

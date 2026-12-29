@@ -1,8 +1,10 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight, LoaderCircle, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
+import { ChevronRight, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useRef, useState } from 'react';
+import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
+import 'react-loading-skeleton/dist/skeleton.css';
 import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { NavLink, Outlet } from 'react-router-dom';
 
@@ -222,15 +224,15 @@ type AnonymousAccountControlProps = Pick<AccountControlProps, 'bootstrapStatus' 
 function AnonymousAccountControl({ bootstrapStatus, onRequestAuth }: AnonymousAccountControlProps) {
   if (bootstrapStatus === 'pending') {
     return (
-      <button className='account-button' type='button' disabled>
-        <span className='account-avatar' aria-hidden='true'>
-          <LoaderCircle className='account-loading-icon' size={17} />
-        </span>
-        <span className='account-copy'>
-          <strong>正在检查登录状态</strong>
-          <small>正在恢复你的个人工作区</small>
-        </span>
-      </button>
+      <div className='account-button workspace-account-skeleton' role='status' aria-label='正在加载账户' aria-busy='true'>
+        <SkeletonTheme baseColor='var(--skeleton-base)' highlightColor='var(--skeleton-highlight)' duration={1.4}>
+          <Skeleton circle width={36} height={36} inline />
+          <span className='account-copy' aria-hidden='true'>
+            <Skeleton width='54%' height={14} borderRadius={5} inline />
+            <Skeleton width='80%' height={11} borderRadius={5} inline />
+          </span>
+        </SkeletonTheme>
+      </div>
     );
   }
 

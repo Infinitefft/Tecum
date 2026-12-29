@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import type { RagConfig } from './rag/types.js';
 import { supportsImage } from './generation.js';
 
+const DEFAULT_MODEL_ID = 'qwen4-35b-a3b';
 const DEFAULT_SYSTEM_PROMPT = '你是 Tecum 的 AI 助手。请准确、清晰地回答用户问题。';
 
 export const MODEL_MAX_OUTPUT_TOKENS = 16384;
@@ -120,14 +121,14 @@ export function loadSettings(environ?: NodeJS.ProcessEnv): Settings {
 
   const generation = loadGenerationConfig(environ);
   const models = loadModelCatalog(environ, generation.platforms.bytedance.apiKey);
-  if (models.length === 0) {
+  const firstModel = models[0];
+  if (!firstModel) {
     throw new Error('at least one Agent model must be configured');
   }
 
-  const defaultModelId = value(environ, 'DEFAULT_MODEL_ID', models[0]?.id);
-  if (!models.some((model) => model.id === defaultModelId)) {
-    throw new Error(`DEFAULT_MODEL_ID "${defaultModelId}" is not configured`);
-  }
+  const defaultModelId = models.some((model) => model.id === DEFAULT_MODEL_ID)
+    ? DEFAULT_MODEL_ID
+    : firstModel.id;
 
   // 相对路径始终基于 agent/；源码和编译后的服务使用同一份外部提示词。
   const promptFile = value(environ, 'SYSTEM_PROMPT_FILE');
