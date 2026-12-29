@@ -711,12 +711,14 @@
 }
 
 .workspace-account-profile {
-  min-height: 46px;
-  padding-block: 7px;
+  --workspace-avatar-size: 24px;
+  min-height: 42px;
+  padding: 6px 12px;
+  gap: 10px;
 
   .account-copy strong {
-    font-size: 18px;
-    line-height: 24px;
+    font-size: 16px;
+    line-height: 22px;
     transform: translateY(-1px);
   }
 }
@@ -742,11 +744,11 @@
 }
 
 .account-avatar-authenticated {
-  width: 26px;
-  height: 26px;
+  width: var(--workspace-avatar-size);
+  height: var(--workspace-avatar-size);
   color: var(--on-accent);
   background: var(--accent);
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -778,8 +780,6 @@
 .workspace-account-skeleton {
   pointer-events: none;
   line-height: 0;
-
-  .account-copy { gap: 8px; }
 }
 
 .account-menu {

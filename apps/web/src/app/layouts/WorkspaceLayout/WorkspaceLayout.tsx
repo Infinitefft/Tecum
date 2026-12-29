@@ -224,12 +224,11 @@ type AnonymousAccountControlProps = Pick<AccountControlProps, 'bootstrapStatus' 
 function AnonymousAccountControl({ bootstrapStatus, onRequestAuth }: AnonymousAccountControlProps) {
   if (bootstrapStatus === 'pending') {
     return (
-      <div className='account-button workspace-account-skeleton' role='status' aria-label='正在加载账户' aria-busy='true'>
+      <div className='account-button workspace-account-profile workspace-account-skeleton' role='status' aria-label='正在加载账户' aria-busy='true'>
         <SkeletonTheme baseColor='var(--skeleton-base)' highlightColor='var(--skeleton-highlight)' duration={1.4}>
-          <Skeleton circle width={36} height={36} inline />
+          <Skeleton circle width='var(--workspace-avatar-size)' height='var(--workspace-avatar-size)' inline />
           <span className='account-copy' aria-hidden='true'>
             <Skeleton width='54%' height={14} borderRadius={5} inline />
-            <Skeleton width='80%' height={11} borderRadius={5} inline />
           </span>
         </SkeletonTheme>
       </div>
@@ -295,7 +294,7 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
           <span className='account-copy'>
             <strong>{user.nickname}</strong>
           </span>
-          <ChevronRight size={16} aria-hidden='true' />
+          <ChevronRight size={14} aria-hidden='true' />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
