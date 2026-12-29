@@ -288,13 +288,12 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>
-        <button ref={accountButton} className='account-button' type='button' aria-label='打开账户菜单'>
+        <button ref={accountButton} className='account-button workspace-account-profile' type='button' aria-label='打开账户菜单'>
           <span className='account-avatar account-avatar-authenticated' aria-hidden='true'>
             {Array.from(user.nickname)[0] ?? <UserRound size={17} />}
           </span>
           <span className='account-copy'>
             <strong>{user.nickname}</strong>
-            <small>{user.phone}</small>
           </span>
           <ChevronRight size={16} aria-hidden='true' />
         </button>

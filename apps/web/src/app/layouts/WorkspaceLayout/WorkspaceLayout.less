@@ -173,6 +173,7 @@
 
 .history-group-content {
   overflow-y: auto;
+  mask-image: linear-gradient(to bottom, black calc(100% - 30px), transparent calc(100% - 4px));
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
   scrollbar-color: var(--quiet) transparent;
@@ -261,7 +262,7 @@
   &[data-state='checked'] { background: var(--accent-soft); }
 }
 
-.history-group-items { display: grid; gap: 3px; padding-bottom: 18px; }
+.history-group-items { display: grid; gap: 3px; padding-bottom: 30px; }
 
 .sidebar-link,
 .conversation-link {
@@ -709,6 +710,17 @@
   }
 }
 
+.workspace-account-profile {
+  min-height: 46px;
+  padding-block: 7px;
+
+  .account-copy strong {
+    font-size: 18px;
+    line-height: 24px;
+    transform: translateY(-1px);
+  }
+}
+
 .account-retry-button {
   color: var(--muted);
 
@@ -730,6 +742,8 @@
 }
 
 .account-avatar-authenticated {
+  width: 26px;
+  height: 26px;
   color: var(--on-accent);
   background: var(--accent);
   font-size: 15px;
