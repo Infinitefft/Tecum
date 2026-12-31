@@ -1,6 +1,9 @@
 export const routePaths = {
   root: '/',
   chat: '/chat',
+  settings: '/settings',
+  settingsProfile: '/settings/profile',
+  settingsAppearance: '/settings/appearance',
   repository: '/repository',
   creation: '/creation',
   creationDetail: '/creation/:threadId',

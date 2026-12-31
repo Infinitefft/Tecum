@@ -1,19 +1,18 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useMutation } from '@tanstack/react-query';
-import { ChevronRight, LogOut, RefreshCw, UserRound, X } from 'lucide-react';
+import { ChevronRight, LogOut, RefreshCw, Settings, UserRound, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useRef, useState } from 'react';
 import Skeleton, { SkeletonTheme } from 'react-loading-skeleton';
 import 'react-loading-skeleton/dist/skeleton.css';
-import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 
 import { logout } from '@/api/auth';
 import { retryAuthInitialization } from '@/api/client';
 import { getApiError } from '@/api/errors';
 import { routePaths } from '@/app/routePaths';
 import creationEntryIcon from '@/assets/icons/creation-entry.svg';
-import { AppearanceMenu } from './AppearanceMenu';
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { AuthDialog } from '@/components/AuthDialog/AuthDialog';
 import { Glass } from '@/components/LiquidGlass/LiquidGlass';
@@ -97,7 +96,6 @@ export function WorkspaceLayout() {
             <span className='workspace-product-name'>Tecum</span>
           </NavLink>
           <div className='sidebar-header-actions'>
-            <AppearanceMenu />
             <AppTooltip side='bottom' label='隐藏侧边栏'>
               <button
                 className='workspace-icon-button sidebar-toggle-button'
@@ -156,6 +154,7 @@ export function WorkspaceLayout() {
               user={user}
               bootstrapStatus={bootstrapStatus}
               onRequestAuth={requestAuth}
+              onNavigate={closeSidebarOnMobile}
             />
           </Glass>
         </footer>
@@ -187,7 +186,6 @@ export function WorkspaceLayout() {
                 <RoundedComposeIcon />
               </NavLink>
               </AppTooltip>
-            <AppearanceMenu />
           </div>
         ) : null}
         <Outlet context={requestAuth} />
@@ -205,16 +203,28 @@ type AccountControlProps = {
   bootstrapStatus: 'pending' | 'ready' | 'error';
   /** 请求工作区打开登录注册弹窗。 */
   onRequestAuth: () => void;
+  onNavigate: () => void;
 };
 
 /** 根据认证状态选择未登录入口或已登录账户菜单。 */
-function AccountControl({ user, bootstrapStatus, onRequestAuth }: AccountControlProps) {
+function AccountControl({ user, bootstrapStatus, onRequestAuth, onNavigate }: AccountControlProps) {
+  const { pathname, search, hash } = useLocation();
+  const returnTo = pathname + search + hash;
   if (user !== null) {
-    return <AuthenticatedAccountMenu user={user} />;
+    return <AuthenticatedAccountMenu user={user} onNavigate={onNavigate} returnTo={returnTo} />;
   }
 
   return (
-    <AnonymousAccountControl bootstrapStatus={bootstrapStatus} onRequestAuth={onRequestAuth} />
+    <>
+      <AnonymousAccountControl bootstrapStatus={bootstrapStatus} onRequestAuth={onRequestAuth} />
+      {bootstrapStatus !== 'pending' && (
+        <AppTooltip label='设置'>
+          <NavLink to={routePaths.settingsProfile} state={returnTo} onClick={onNavigate} className='workspace-icon-button sidebar-settings-link' aria-label='设置'>
+            <Settings size={18} aria-hidden='true' />
+          </NavLink>
+        </AppTooltip>
+      )}
+    </>
   );
 }
 
@@ -275,7 +285,7 @@ function AnonymousAccountControl({ bootstrapStatus, onRequestAuth }: AnonymousAc
 }
 
 /** 登录后的账户菜单；退出失败时保留本地会话并允许用户重试。 */
-function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
+function AuthenticatedAccountMenu({ user, onNavigate, returnTo }: { user: AuthUser; onNavigate: () => void; returnTo: string }) {
   const accountButton = useRef<HTMLButtonElement>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const logoutMutation = useMutation({
@@ -312,6 +322,12 @@ function AuthenticatedAccountMenu({ user }: { user: AuthUser }) {
             <span>{user.phone}</span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className='account-menu-separator' />
+          <DropdownMenu.Item asChild className='account-menu-item'>
+            <NavLink to={routePaths.settingsProfile} state={returnTo} onClick={onNavigate}>
+              <Settings size={16} aria-hidden='true' />
+              <span>设置</span>
+            </NavLink>
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             className='account-menu-item account-menu-logout'
             onSelect={() => {

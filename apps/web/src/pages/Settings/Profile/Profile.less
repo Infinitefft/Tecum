@@ -1,0 +1,45 @@
+.settings-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+
+  .settings-avatar {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+}
+
+.settings-phone {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 24px 0 0;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  dd { margin: 0; color: var(--muted); }
+}
+
+.settings-action {
+  background: var(--accent);
+  color: var(--on-accent);
+  padding: 10px 20px;
+  border: none;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.settings-profile-loading {
+  height: 56px;
+  border-radius: 14px;
+  background: var(--skeleton-base);
+}
+
+@media (max-width: 740px) {
+  .settings-identity { gap: 10px; font-size: 15px; }
+  .settings-identity .settings-avatar { width: 36px; height: 36px; }
+}
