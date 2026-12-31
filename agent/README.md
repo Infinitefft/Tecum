@@ -77,7 +77,7 @@ src/
 ├── agents/
 │   └── chat.ts              Chat 的工具选择、Prompt、Middleware 和按模型组装
 ├── tasks/
-│   └── text.ts              独立的标题生成、提示词润色
+│   └── text.ts              独立的标题生成
 ├── runtime/
 │   ├── agent-runtime.ts     Run 生命周期、暂停恢复、超时与最终收尾
 │   ├── stream-events.ts     调用框架流并转换正文、思考、工具事件
@@ -104,7 +104,7 @@ tests/                      现有回归测试
 5. `runtime/stream-events.ts`：启动 LangChain 执行，把内部流转换为项目领域事件，同时捕获最终上下文。
 6. 回到 `server.ts`：通过 SSE 把事件返回 Go。
 
-`tasks/text.ts` 的标题生成和提示词润色由独立 HTTP 接口触发，不进入聊天 Run。
+`tasks/text.ts` 的标题生成由独立 HTTP 接口触发，不进入聊天 Run。
 `agents/chat.ts` 中的调用上限、工具错误中间件、检查点、压缩与上下文捕获沿用原有实现。
 模型客户端可复用；正文、工具调用状态和捕获回调属于每次执行，不跨 Run 共享。
 

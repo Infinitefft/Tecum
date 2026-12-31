@@ -18,7 +18,6 @@ import { useIMStore } from '@/store/im-store';
 
 import { resizeComposerTextarea, submitComposerOnEnter } from '../utils/composerInput';
 import ModelList from './ModelList/ModelList';
-import { usePromptPolish } from '../model/usePromptPolish';
 
 const TEXTAREA_MIN_HEIGHT = 44;
 const TEXTAREA_MAX_HEIGHT = 154;
@@ -47,7 +46,6 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     const viewRef = useRef<NewChatComposerView | null>(null);
     const [selectedModelId, setSelectedModelId] = useState<ModelId | null>(null);
     const [prompt, setPrompt] = useState('');
-    const polish = usePromptPolish('new', prompt, setPrompt);
     useLayoutEffect(() => {
       if (textareaRef.current) resizeComposerTextarea(textareaRef.current, { minHeight: TEXTAREA_MIN_HEIGHT, maxHeight: TEXTAREA_MAX_HEIGHT });
     }, [prompt]);
@@ -67,10 +65,12 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     }, []);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
-    const [viewSessionVersion, setViewSessionVersion] = useState(sessionVersion);
+    const [scope, setScope] = useState({ sessionVersion, isGuest: !user });
 
-    if (viewSessionVersion !== sessionVersion) {
-      setViewSessionVersion(sessionVersion);
+    if (scope.sessionVersion !== sessionVersion) {
+      // 游客登录后保留输入，退出或切换账号时清空原账号的草稿。
+      if (!scope.isGuest) setPrompt('');
+      setScope({ sessionVersion, isGuest: !user });
       setIsSubmitting(false);
       setSubmitError(null);
     }
@@ -81,7 +81,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     }, [sessionVersion]);
 
     const normalizedPrompt = prompt.trim();
-    const canSubmit = normalizedPrompt.length > 0 && !isSubmitting && !polish.isPolishing && (user === null || isConnected);
+    const canSubmit = normalizedPrompt.length > 0 && !isSubmitting && (user === null || isConnected);
 
     function isCurrentView(view: NewChatComposerView | null): view is NewChatComposerView {
       return view !== null && viewRef.current === view &&
@@ -89,15 +89,15 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     }
 
     function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
-      polish.edit(event.target.value);
+      setPrompt(event.target.value);
       setSubmitError(null);
     }
 
     function applyPromptStarter(nextPrompt: string) {
       const view = viewRef.current;
-      if (!isCurrentView(view) || view.isSubmitting || polish.isPending()) return;
+      if (!isCurrentView(view) || view.isSubmitting) return;
 
-      polish.edit(nextPrompt);
+      setPrompt(nextPrompt);
       setSubmitError(null);
 
       requestAnimationFrame(() => {
@@ -121,7 +121,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
       event.preventDefault();
 
       const view = viewRef.current;
-      if (!normalizedPrompt || !isCurrentView(view) || view.isSubmitting || polish.isPending()) return;
+      if (!normalizedPrompt || !isCurrentView(view) || view.isSubmitting) return;
 
       if (!useAuthStore.getState().user) {
         requestAuth();
@@ -138,7 +138,6 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
 
       function finishCreation(threadId: ThreadId) {
         if (!isCurrentView(view) || !useIMStore.getState().detailsByThread[threadId]) return;
-        polish.clear();
         setPrompt('');
         void navigate(createChatDetailPath(threadId));
       }
@@ -211,7 +210,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
             rows={1}
             placeholder='给 Tecum 发送消息'
             value={prompt}
-            disabled={isSubmitting || polish.isPolishing}
+            disabled={isSubmitting}
             onChange={handlePromptChange}
             onKeyDown={(event) => submitComposerOnEnter(event, canSubmit)}
             onInput={(event) =>
@@ -226,7 +225,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
           <ModelList
             value={selectedModelId}
             onChange={setSelectedModelId}
-            disabled={isSubmitting || polish.isPolishing}
+            disabled={isSubmitting}
             showTriggerIcon={false}
           />
           <button

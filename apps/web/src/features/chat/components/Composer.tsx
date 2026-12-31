@@ -3,21 +3,18 @@ import { useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent } f
 
 import { getApiError } from '@/api/errors';
 import { compactThreadContext } from '@/api/im';
+import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
 import { getIMService } from '@/service/im';
 import type { RunId, ThreadId } from '@/service/im/types';
 import { useAuthStore } from '@/store/auth-store';
 import { useIMStore } from '@/store/im-store';
 
-import { useChatSubmission } from '../model/ChatSubmission';
-
 import { ContextUsageNotice } from './ContextUsageNotice';
-import { usePromptPolish } from '../model/usePromptPolish';
-import { PromptPolishButton } from './PromptPolishButton';
-import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import { MobileComposerTools } from './MobileComposerTools';
 import { selectActiveRunId, selectIsChatBusy } from '../model/chatSelectors';
+import { useChatSubmission } from '../model/ChatSubmission';
 import { resizeComposerTextarea, submitComposerOnEnter } from '../utils/composerInput';
 import ModelList from './ModelList/ModelList';
-import { MobileComposerTools } from './MobileComposerTools';
 
 interface ComposerProps {
   threadId: ThreadId;
@@ -40,12 +37,11 @@ const TEXTAREA_MAX_HEIGHT = 160;
 export function Composer({ threadId }: ComposerProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [prompt, setPrompt] = useState('');
-  const polish = usePromptPolish(threadId, prompt, setPrompt);
   useLayoutEffect(() => {
     if (textareaRef.current) resizeComposerTextarea(textareaRef.current, { minHeight: TEXTAREA_MIN_HEIGHT, maxHeight: TEXTAREA_MAX_HEIGHT });
   }, [prompt]);
   const submission = useChatSubmission();
-  const { isSubmitting, selectedModelId, setSelectedModelId } = submission;
+  const { isSubmitting, selectedModelId } = submission;
   const [cancelRequestedRunId, setCancelRequestedRunId] = useState<RunId | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isCompacting, setIsCompacting] = useState(false);
@@ -59,9 +55,10 @@ export function Composer({ threadId }: ComposerProps) {
   const [scope, setScope] = useState({ threadId, sessionVersion });
   const viewRef = useRef<ComposerView | null>(null);
 
-  // 草稿和模型沿用，只有与旧会话请求有关的临时状态需要重置。
+  // 草稿和请求状态只属于当前会话。
   if (scope.threadId !== threadId || scope.sessionVersion !== sessionVersion) {
     setScope({ threadId, sessionVersion });
+    setPrompt('');
     setCancelRequestedRunId(null);
     setSubmitError(null);
     setIsCompacting(false);
@@ -91,11 +88,11 @@ export function Composer({ threadId }: ComposerProps) {
   const isCancelling = activeRunId !== null && cancelRequestedRunId === activeRunId;
   const canSubmit =
     user !== null && isThreadReady && isConnected && normalizedPrompt.length > 0 &&
-    submission.canSend && !isCompacting && !polish.isPolishing;
+    submission.canSend && !isCompacting;
 
   async function handleCompact() {
     const view = viewRef.current;
-    if (!isCurrentView(view) || polish.isPending() || compactionController.current || isCompacting || isSubmitting || !isThreadReady
+    if (!isCurrentView(view) || compactionController.current || isCompacting || isSubmitting || !isThreadReady
       || selectIsChatBusy(useIMStore.getState(), threadId)) return;
     const release = submission.beginPreparation();
     if (!release) return;
@@ -129,20 +126,14 @@ export function Composer({ threadId }: ComposerProps) {
   }
 
   function handlePromptChange(event: ChangeEvent<HTMLTextAreaElement>) {
-    polish.edit(event.target.value);
+    setPrompt(event.target.value);
     setSubmitError(null);
-  }
-
-  async function handlePolish() {
-    const release = submission.beginPreparation();
-    if (!release) return;
-    try { await polish.polish(); } finally { release(); }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const view = viewRef.current;
-    if (!canSubmit || polish.isPending() || !isCurrentView(view)) return;
+    if (!canSubmit || !isCurrentView(view)) return;
     const pending = submission.send(normalizedPrompt);
     if (!pending) return;
     setSubmitError(null);
@@ -153,7 +144,6 @@ export function Composer({ threadId }: ComposerProps) {
     }
     try {
       await pending;
-      if (isCurrentView(view)) polish.clear();
     } catch (error) {
       if (!isCurrentView(view)) return;
       setPrompt((current) => current.length === 0 ? normalizedPrompt : current);
@@ -243,7 +233,7 @@ export function Composer({ threadId }: ComposerProps) {
           rows={1}
           value={prompt}
           placeholder={placeholder}
-          disabled={user === null || polish.isPolishing}
+          disabled={user === null}
           aria-describedby={submitError ? 'chat-detail-submit-error' : undefined}
           onChange={handlePromptChange}
           onKeyDown={(event) => submitComposerOnEnter(event, canSubmit)}
@@ -258,12 +248,10 @@ export function Composer({ threadId }: ComposerProps) {
         <div className='chat-detail-composer-toolbar'>
           <div className='chat-detail-composer-actions'>
             <MobileComposerTools
-              polish={{ revision: polish.revision, notice: polish.notice, onToggle: polish.toggle, busy: polish.isPolishing, disabled: !user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting, onClick: () => { void handlePolish(); } }}
               context={{ disabled: !user || !isThreadReady, onClick: () => setShowContextUsage((value) => !value) }}
-              compression={{ disabled: !user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting || polish.isPolishing, busy: isCompacting, onClick: () => { void handleCompact(); } }}
+              compression={{ disabled: !user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting, busy: isCompacting, onClick: () => { void handleCompact(); } }}
             />
             <div className='chat-composer-desktop-tools'>
-            <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || !isThreadReady || isThreadBusy || isSubmitting || isCompacting} onClick={() => { void handlePolish(); }} />
             <AppTooltip label='查看上下文余量'>
             <button
               className='chat-detail-tool-button'
@@ -282,7 +270,7 @@ export function Composer({ threadId }: ComposerProps) {
               className='chat-detail-tool-button'
               type='button'
               aria-label={isCompacting ? '正在压缩上下文' : '压缩上下文'}
-              disabled={!user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting || polish.isPolishing}
+              disabled={!user || !isThreadReady || isThreadBusy || isSubmitting || isCompacting}
               onClick={() => { void handleCompact(); }}
             >
               {isCompacting ? <LoaderCircle className='chat-run-spinner' size={20} /> : <Minimize2 size={20} />}
@@ -291,8 +279,8 @@ export function Composer({ threadId }: ComposerProps) {
             </div>
             <ModelList
               value={selectedModelId}
-              onChange={setSelectedModelId}
-              disabled={!isThreadReady || isThreadBusy || isSubmitting || isCompacting || polish.isPolishing}
+              onChange={(modelId) => submission.setSelectedModelId(modelId)}
+              disabled={!isThreadReady || isThreadBusy || isSubmitting || isCompacting}
               side='top'
             />
 
