@@ -1,14 +1,17 @@
 import { Scan, X } from 'lucide-react';
 import { Dialog } from 'radix-ui';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactElement } from 'react';
+
 
 import { AppTooltip } from '@/components/AppTooltip/AppTooltip';
+import { Glass } from '@/components/LiquidGlass/LiquidGlass';
 import { MapCanvas } from '@/components/MapCanvas/MapCanvas';
 import type { MapCanvasProps } from '@/components/MapCanvas/MapCanvas';
 import { Radio } from '@/features/generative-ui/components/Radio/Radio';
 
 import styles from './MapPreview.module.css';
+
+import type { ReactElement } from 'react';
 
 interface MapPreviewProps extends MapCanvasProps {
   onShowAll: () => void;
@@ -45,7 +48,7 @@ export function MapPreview({ children, ...props }: MapPreviewProps) {
 
 function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fitRequest, route, routeDescription, onCloseAutoFocus }: Omit<MapPreviewProps, 'children'> & { onCloseAutoFocus: () => void }) {
   const groupName = useId();
-  const cardRef = useRef<HTMLElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const [viewPadding, setViewPadding] = useState<[number, number, number, number]>([48, 48, 360, 48]);
 
@@ -100,7 +103,7 @@ function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fit
           </Dialog.Close>
         </AppTooltip>
       </div>
-      <aside ref={cardRef} className={styles.sidebar}>
+      <Glass variant='frosted' role='complementary' ref={cardRef} className={styles.sidebar}>
         <header className={styles.cardHeader}>
           <Dialog.Title className={styles.title}>{title}</Dialog.Title>
           <span className={styles.count}>{locations.length} 个地点</span>
@@ -118,7 +121,7 @@ function PreviewContent({ title, locations, selectedId, onSelect, onShowAll, fit
             </div>
           ))}
         </fieldset>
-      </aside>
+      </Glass>
     </Dialog.Content>
   );
 }

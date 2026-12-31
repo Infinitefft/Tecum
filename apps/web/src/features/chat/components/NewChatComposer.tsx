@@ -18,9 +18,7 @@ import { useIMStore } from '@/store/im-store';
 
 import { resizeComposerTextarea, submitComposerOnEnter } from '../utils/composerInput';
 import ModelList from './ModelList/ModelList';
-import { MobileComposerTools } from './MobileComposerTools';
 import { usePromptPolish } from '../model/usePromptPolish';
-import { PromptPolishButton } from './PromptPolishButton';
 
 const TEXTAREA_MIN_HEIGHT = 44;
 const TEXTAREA_MAX_HEIGHT = 154;
@@ -53,6 +51,20 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     useLayoutEffect(() => {
       if (textareaRef.current) resizeComposerTextarea(textareaRef.current, { minHeight: TEXTAREA_MIN_HEIGHT, maxHeight: TEXTAREA_MAX_HEIGHT });
     }, [prompt]);
+
+    // 模型名称加载或切换后，剩余输入宽度变化可能让草稿重新折行。
+    useLayoutEffect(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      let width = textarea.clientWidth;
+      const observer = new ResizeObserver(() => {
+        if (textarea.clientWidth === width) return;
+        width = textarea.clientWidth;
+        resizeComposerTextarea(textarea, { minHeight: TEXTAREA_MIN_HEIGHT, maxHeight: TEXTAREA_MAX_HEIGHT });
+      });
+      observer.observe(textarea);
+      return () => observer.disconnect();
+    }, []);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
     const [viewSessionVersion, setViewSessionVersion] = useState(sessionVersion);
@@ -182,7 +194,7 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
     return (
       <div className='chat-new-composer-dock'>
         <form
-          className='chat-composer'
+          className='chat-composer liquid-glass-surface'
           onSubmit={(event) => {
             void handleSubmit(event);
           }}
@@ -211,24 +223,20 @@ export const NewChatComposer = forwardRef<NewChatComposerHandle>(
             aria-describedby={submitError ? 'new-chat-submit-error' : undefined}
           />
 
-          <div className='chat-composer-toolbar'>
-            <div className='chat-composer-actions'>
-              <MobileComposerTools polish={{ revision: polish.revision, notice: polish.notice, onToggle: polish.toggle, busy: polish.isPolishing, disabled: !user || !prompt.trim() || isSubmitting, onClick: () => { void polish.polish(); } }} />
-              <div className='chat-composer-desktop-tools'>
-              <PromptPolishButton revision={polish.revision} notice={polish.notice} onToggle={polish.toggle} busy={polish.isPolishing} disabled={!user || !prompt.trim() || isSubmitting} onClick={() => { void polish.polish(); }} />
-              </div>
-              <ModelList value={selectedModelId} onChange={setSelectedModelId} disabled={isSubmitting || polish.isPolishing} />
-
-              <button
-                className='chat-send-button'
-                type='submit'
-                aria-label='发送消息'
-                disabled={!canSubmit}
-              >
-                <ArrowUp size={19} strokeWidth={2.3} />
-              </button>
-            </div>
-          </div>
+          <ModelList
+            value={selectedModelId}
+            onChange={setSelectedModelId}
+            disabled={isSubmitting || polish.isPolishing}
+            showTriggerIcon={false}
+          />
+          <button
+            className='chat-send-button'
+            type='submit'
+            aria-label='发送消息'
+            disabled={!canSubmit}
+          >
+            <ArrowUp size={20} strokeWidth={2.3} />
+          </button>
 
           {submitError ? (
             <p id='new-chat-submit-error' role='alert'>

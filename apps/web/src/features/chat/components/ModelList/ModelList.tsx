@@ -4,8 +4,8 @@ import { ChevronDown, LoaderCircle, RefreshCw } from 'lucide-react';
 import { ScrollArea } from 'radix-ui';
 import { useEffect, useState } from 'react';
 
-import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import { fetchChatModels, type ChatModel, type ChatModelCatalog } from '@/api/im';
+import { AppDropdownMenuContent } from '@/components/AppDropdownMenuContent/AppDropdownMenuContent';
 import type { ModelId } from '@/service/im/types';
 
 import './ModelList.less';
@@ -17,6 +17,7 @@ interface ModelListProps {
   onChange: (modelId: ModelId) => void;
   /** 当前 Run 正在执行等场景下，可以暂时禁止切换模型。 */
   disabled?: boolean;
+  showTriggerIcon?: boolean;
   /** 指定展开方向；不传时桌面端向下、移动端向上。 */
   side?: 'top' | 'bottom';
 }
@@ -209,7 +210,7 @@ function createModelListViewState({
  * 模型目录属于服务端状态，由 TanStack Query 缓存；当前选择属于 Composer 的本地状态，
  * 通过 value/onChange 传递。组件本身不参与 WebSocket 通信。
  */
-export default function ModelList({ value, onChange, disabled = false, side }: ModelListProps) {
+export default function ModelList({ value, onChange, disabled = false, side, showTriggerIcon = true }: ModelListProps) {
   const [open, setOpen] = useState(false);
   const isMobile = useMobileModelList();
   const menuSide = side ?? (isMobile ? 'top' : 'bottom');
@@ -249,7 +250,7 @@ export default function ModelList({ value, onChange, disabled = false, side }: M
             disabled={isDisabled}
             aria-label={`当前模型：${triggerLabel}`}
           >
-            <ModelTriggerIcon model={selectedModel} isLoading={isLoading} />
+            {showTriggerIcon && <ModelTriggerIcon model={selectedModel} isLoading={isLoading} />}
             <span className='model-list-trigger-label'>{triggerLabel}</span>
             <ChevronDown
               className='model-list-chevron'

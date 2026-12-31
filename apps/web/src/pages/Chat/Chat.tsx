@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { routePaths } from '@/app/routePaths';
@@ -9,8 +9,6 @@ import {
 import { PromptShowcase } from '@/features/chat/components/PromptShowcase/PromptShowcase';
 
 import './Chat.less';
-
-const WakeField = lazy(() => import('./WakeField'));
 
 const welcomeMessages = [
   '今天，想推进什么？',
@@ -51,10 +49,6 @@ function NewConversation() {
           }}
         />
         <div className='chat-interaction-shell'>
-          <Suspense fallback={<div className='wake-field-loading' aria-hidden='true' />}>
-            <WakeField />
-          </Suspense>
-
           <h1 className='chat-welcome'>{welcomeMessage}</h1>
           <NewChatComposer ref={composerRef} />
         </div>

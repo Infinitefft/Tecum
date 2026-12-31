@@ -4,6 +4,7 @@
   box-sizing: border-box;
   border-radius: inherit;
   /* 退场时保留折射，让白色逐渐覆盖轨道，避免突然露出硬分界。 */
+  --glass-decoration: none;
   --glass-border: rgb(63 74 96 / 18%);
   --glass-fill: rgb(255 255 255 / calc(1 - var(--glass-amount, 0)));
   --glass-filter: var(--glass-refraction, none);
@@ -52,8 +53,8 @@
   inset: 0;
   border-radius: inherit;
   background: radial-gradient(
-    ellipse 50% 15% at var(--glass-light-x, 50%) 0%,
-    white, transparent
+    ellipse 55% 10% at var(--glass-light-x, 50%) 0%,
+    rgb(255 255 255 / var(--glass-glint)), transparent
   );
   opacity: var(--glass-amount, 0);
   content: '';

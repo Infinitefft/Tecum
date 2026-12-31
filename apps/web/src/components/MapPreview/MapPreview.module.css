@@ -64,10 +64,7 @@
   width: 300px;
   max-height: calc(100% - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
   overflow: hidden;
-  border: 1px solid var(--line);
   border-radius: 18px;
-  background: var(--surface-subtle);
-  box-shadow: 0 8px 32px rgb(0 0 0 / 12%), 0 2px 6px rgb(0 0 0 / 4%);
 }
 
 .cardHeader {
@@ -92,7 +89,7 @@
 .count {
   flex-shrink: 0;
   padding-top: 3px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--ink) 70%, var(--muted));
   font-size: 12px;
 }
 
@@ -116,12 +113,12 @@
 }
 
 .place[data-selected='true'] {
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 76%, transparent);
 }
 
 .detail {
   margin: 0 0 0 32px;
-  color: var(--muted);
+  color: color-mix(in srgb, var(--ink) 70%, var(--muted));
   font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;

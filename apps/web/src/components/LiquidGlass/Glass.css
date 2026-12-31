@@ -1,16 +1,32 @@
 /* 只定义材质。尺寸、圆角、布局和命中区域由使用方决定。 */
 :where(.liquid-glass-surface) {
-  --glass-decoration: none;
-  --glass-border: rgb(255 255 255 / 78%);
-  --glass-fill: linear-gradient(170deg, #ffffffeb, #fafbfeeb);
-  --glass-filter: blur(16px);
-  --glass-shadow:
-    0 0 0 0.5px #23365026, 0 10px 24px -10px #2e45652b,
-    inset 0 1px 2px #fff;
+  --glass-tint: 255 255 255;
+  --glass-glint: 0.8;
+  --glass-shade: 0.14;
+  --glass-filter: blur(11px) saturate(132%);
+  --glass-fill: linear-gradient(155deg,
+    rgb(var(--glass-tint) / 66%), rgb(var(--glass-tint) / 49%) 65%, rgb(var(--glass-tint) / 57%));
+  --glass-depth: 0 12px 30px -10px rgb(0 0 0 / var(--glass-shade));
+  --glass-shadow: var(--glass-depth), 0 0 0 0.5px rgb(0 0 0 / var(--glass-shade)),
+    inset 0 1px 3px rgb(255 255 255 / calc(var(--glass-glint) * 0.45)),
+    inset 0 -2px 5px rgb(0 0 0 / 4%);
+  --glass-border: rgb(255 255 255 / calc(var(--glass-glint) * 0.24));
+  --glass-decoration:
+    radial-gradient(ellipse 63% 12% at 32% 0%, rgb(255 255 255 / calc(var(--glass-glint) * 0.35)), transparent),
+    radial-gradient(ellipse 48% 9% at 72% 100%, rgb(255 255 255 / calc(var(--glass-glint) * 0.23)), transparent);
+}
+
+:where(:root[data-theme='dark'] .liquid-glass-surface) {
+  --glass-tint: 38 38 38;
+  --glass-glint: 0.42;
+  --glass-shade: 0.36;
+  --glass-fill: linear-gradient(155deg, rgb(var(--glass-tint) / 76%), rgb(var(--glass-tint) / 66%));
 }
 
 .liquid-glass-surface {
   border: 1px solid var(--glass-border);
+  border-top-color: rgb(255 255 255 / var(--glass-glint));
+  border-bottom-color: rgb(255 255 255 / calc(var(--glass-glint) * 0.6));
   background: var(--glass-decoration), var(--glass-fill);
   -webkit-backdrop-filter: var(--glass-filter);
   backdrop-filter: var(--glass-filter);
@@ -18,36 +34,13 @@
 }
 
 .liquid-glass-clear {
-  --glass-decoration: radial-gradient(ellipse 38% 12% at 50% 0%, #ffffffcb, transparent);
   --glass-fill: transparent;
   --glass-filter: none;
-  --glass-border: rgb(255 255 255 / 52%);
-  --glass-shadow:
-    0 0 0 0.6px rgb(35 54 80 / 19%),
-    0 10px 15px -8px rgb(35 48 69 / 16%),
-    inset 0 1px 2px rgb(255 255 255 / 85%),
-    inset 0 -1px 2px rgb(48 64 86 / 5%);
+  --glass-depth: 0 7px 12px -6px rgb(0 0 0 / var(--glass-shade));
 }
 
-/* Only the material changes; refraction filters and motion keep their own lifecycle. */
-:root[data-theme='dark'] .liquid-glass-surface {
-  --glass-border: rgb(255 255 255 / 16%);
-  --glass-fill: linear-gradient(170deg, #292929eb, #242424eb);
-  --glass-shadow: 0 0 0 0.5px #ffffff16, 0 10px 24px -10px #0008, inset 0 1px 2px #ffffff26;
-}
-
-:root[data-theme='dark'] .liquid-glass-clear {
-  --glass-fill: transparent;
-  --glass-border: rgb(255 255 255 / 24%);
-  --glass-shadow: 0 0 0 0.6px #ffffff30, 0 10px 15px -8px #0006, inset 0 1px 2px #ffffff55;
-}
-
-:root[data-theme='dark'] .creation-parameter-popover {
-  --glass-fill: linear-gradient(155deg, #292929e6, #242424d9);
-}
-
-:root[data-theme='dark'] .creation-resolution-glass {
-  --glass-fill: linear-gradient(180deg,
-    rgb(75 75 75 / calc(0.98 * var(--silver))),
-    rgb(59 59 59 / calc(0.88 * var(--silver))));
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :where(.liquid-glass-surface) {
+    --glass-fill: rgb(var(--glass-tint) / 95%);
+  }
 }
