@@ -1,0 +1,44 @@
+name: Check Aliyun
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify SSH, deployment files and local HTTPS
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key_dir=$(mktemp -d)
+          trap 'rm -f "$key_dir/key" "$key_dir/hosts"; rmdir "$key_dir"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$key_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$key_dir/hosts"
+          ssh -i "$key_dir/key" -o UserKnownHostsFile="$key_dir/hosts" \
+            -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+            -o BatchMode=yes -o ConnectTimeout=15 ubuntu@120.79.205.199 'bash -se' <<'REMOTE'
+          echo "SSH OK: $(whoami)@$(hostname)"
+          cd /home/ubuntu/tecum
+          git rev-parse --short HEAD
+          for file in .env.api .env.agent .env.deploy agent/prompts/system.local.md; do
+            test -r "$file" && test -s "$file" || { echo "Cannot read $file"; exit 1; }
+          done
+          docker compose version
+          if sudo -n /usr/bin/docker ps --format '{{.Names}}' </dev/null; then
+            echo 'Docker access OK'
+          else
+            echo 'Docker access pending'
+          fi
+          curl -fsS --noproxy '*' --resolve tecum.bytesync.cn:443:127.0.0.1 \
+            --max-time 15 https://tecum.bytesync.cn/healthz | \
+            python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["data"]["status"] != "ok")'
+          echo 'Local HTTPS OK'
+          REMOTE
