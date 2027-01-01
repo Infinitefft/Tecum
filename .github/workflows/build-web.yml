@@ -172,6 +172,8 @@ jobs:
 
   deploy:
     name: Deploy to server
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
     needs: [changes, build]
     # 手动运行允许只同步提示词；没有代码变动时 build 会被跳过。
     if: >-
@@ -192,6 +194,7 @@ jobs:
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
         run: |
+          [[ "$DEPLOY_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || { echo '::error::请设置 DEPLOY_HOST 为服务器 IP 或主机名'; exit 1; }
           test -n "$SSH_PRIVATE_KEY"
           test -n "$SSH_KNOWN_HOSTS"
           install -m 700 -d "$HOME/.ssh"
@@ -220,7 +223,7 @@ jobs:
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
             "$RUNNER_TEMP/system-prompt" \
-            "ubuntu@124.156.152.170:/home/ubuntu/tecum/$prompt_file"
+            "ubuntu@$DEPLOY_HOST:/home/ubuntu/tecum/$prompt_file"
           echo "prompt_file=$prompt_file" >> "$GITHUB_OUTPUT"
 
       - name: Deploy and check health
@@ -245,6 +248,6 @@ jobs:
             -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=15 \
-            ubuntu@124.156.152.170 \
+            "ubuntu@$DEPLOY_HOST" \
             "bash -s -- ${deploy_args[*]}" < docker/deploy.sh | tee "$RUNNER_TEMP/tecum-deploy.log"
           grep -Fxq "Deployed commit: $GITHUB_SHA" "$RUNNER_TEMP/tecum-deploy.log"

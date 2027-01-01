@@ -61,15 +61,18 @@ for service in "${!changed[@]}"; do
     tags[$service]="$revision"
 done
 
+# 将本次发布的版本写入临时配置，免密授权只需覆盖 docker。
+umask 077
+env_tmp="$(mktemp .env.deploy.XXXXXX)"
+awk '!/^(POSTGRES|AGENT|API|WEB)_IMAGE_TAG=/' .env.deploy > "$env_tmp"
+for service in postgres agent api web; do
+    printf '%s_IMAGE_TAG=%s\n' "${service^^}" "${tags[$service]}" >> "$env_tmp"
+done
+
 compose() {
     # 脚本通过 SSH 标准输入传入，容器命令不能抢读后续发布命令。
-    sudo -n env \
-        POSTGRES_IMAGE_TAG="${tags[postgres]}" \
-        AGENT_IMAGE_TAG="${tags[agent]}" \
-        API_IMAGE_TAG="${tags[api]}" \
-        WEB_IMAGE_TAG="${tags[web]}" \
-        /usr/bin/docker compose \
-        --env-file .env.deploy \
+    sudo -n /usr/bin/docker compose \
+        --env-file "$env_tmp" \
         -f compose.deploy.yaml \
         "$@" < /dev/null
 }
@@ -121,21 +124,16 @@ for service in postgres agent api web; do
     fi
 done
 
-# 验证公开 HTTPS 入口到 API、数据库的链路。
+# 直接检查本机 Nginx，避免 DNS 切换期间误测另一台服务器。
 curl --fail --silent --show-error \
+    --noproxy '*' --resolve tecum.bytesync.cn:443:127.0.0.1 \
     --retry 5 \
     --retry-connrefused \
     --retry-delay 2 \
     --max-time 10 \
     https://tecum.bytesync.cn/healthz
 
-# 保存独立版本，后续手动 compose 操作也使用同一组镜像；保留其他环境配置。
-umask 077
-env_tmp="$(mktemp .env.deploy.XXXXXX)"
-awk '!/^(POSTGRES|AGENT|API|WEB)_IMAGE_TAG=/' .env.deploy > "$env_tmp"
-for service in postgres agent api web; do
-    printf '%s_IMAGE_TAG=%s\n' "${service^^}" "${tags[$service]}" >> "$env_tmp"
-done
+# 健康检查通过后才保存新版本。
 mv "$env_tmp" .env.deploy
 
 printf '\nDeployed commit: %s\n' "$revision"
